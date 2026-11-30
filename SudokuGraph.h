@@ -3,6 +3,8 @@
 
 #include "Graph.h"
 #include <array>
+#include <functional>
+#include <string>
 #include <vector>
 
 // Mô hình hóa Sudoku 9x9 thành bài toán tô màu đồ thị:
@@ -25,6 +27,43 @@ public:
     const std::vector<int>& colors() const { return color; }
     long long steps() const { return stepCount; }
 
+    struct SolveEvent {
+        long long seq;
+        std::string type;      // "assign", "deadend", "unassign", "solved"
+        int vertex;            // 0..80, or -1 for "solved"
+        int value;             // 1..9 for "assign", 0 otherwise
+        int prevValue;         // previous color on "unassign"
+        int candidateMask;     // availableMask(v) at this step
+        int candidateCount;    // popcount(candidateMask)
+        int depth;             // recursion depth
+        long long stepCount;   // current stepCount
+    };
+
+    struct SolveStats {
+        bool valid = false;
+        bool solved = false;
+        long long totalSteps = 0;
+        long long assignCount = 0;
+        long long unassignCount = 0;
+        long long deadEndCount = 0;
+        long long totalEvents = 0;
+        bool traceTruncated = false;
+        int maxDepth = 0;
+        int givenCount = 0;
+        int emptyCount = 0;
+        int vertices = CELLS;
+        int edges = 0;
+        double elapsedMs = 0.0;
+    };
+
+    std::vector<int> conflictingVertices() const;
+    int candidateMaskFor(int v) const { return availableMask(v); }
+    int edgeCount() const;
+    const std::vector<int>& neighbors(int v) const { return g.neighbors(v); }
+    bool solveWithTrace(const std::function<void(const SolveEvent&)>& onEvent,
+                        SolveStats& stats,
+                        long long maxEvents = 50000);
+
 private:
     Graph g;
     std::vector<int> color;      // color[v] = 0 (chưa tô) hoặc 1..9
@@ -38,6 +77,10 @@ private:
     int  availableMask(int v) const;  // bitmask các màu còn tô được cho v
     int  pickVertex() const;     // DSATUR: chọn đỉnh có ít màu khả dụng nhất
     bool backtrack();
+    bool backtrackWithTrace(int depth,
+                            const std::function<void(const SolveEvent&)>& onEvent,
+                            SolveStats& stats,
+                            long long maxEvents);
 };
 
 #endif

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SuDokun — DSATUR + Backtracking Graph Coloring Visualizer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G₉</div>
+        <div class="brand-text">
+          <div class="brand-title">SuDokun <span class="brand-sep">/</span> <span class="brand-sub">Graph Coloring Visualizer</span></div>
+          <div class="brand-meta" id="engineMeta">C++ Backend · Backtracking + DSATUR · 81 Vertices · 810 Edges</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="control-group">
+          <label class="sr-only" for="presetSelect">Preset</label>
+          <select id="presetSelect" class="select-input" title="Load sample board">
+            <option value="">Load Preset…</option>
+            <option value="easy">Classic Easy (30 clues)</option>
+            <option value="medium">Medium (26 clues)</option>
+            <option value="hard">Hard Backtrack-Heavy (22 clues)</option>
+            <option value="minimal17">17-Clue Minimal</option>
+            <option value="invalid">Invalid Conflict Demo</option>
+          </select>
+          <button id="btnImport" class="btn btn-ghost" type="button" title="Paste 81-char or space-separated grid">Import</button>
+          <button id="btnClear" class="btn btn-ghost" type="button" title="Clear board">Clear</button>
+          <button id="btnValidate" class="btn btn-secondary" type="button">Validate</button>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="control-group">
+          <div class="segmented" role="group" aria-label="Execution Mode">
+            <button id="modeReplay" class="seg-btn active" type="button" data-mode="replay" title="Solve in C++ and replay full trace">Trace Replay</button>
+            <button id="modeStream" class="seg-btn" type="button" data-mode="stream" title="Stream step events live via SSE">Live SSE</button>
+          </div>
+          <button id="btnSolve" class="btn btn-primary" type="button">Solve &amp; Visualize</button>
+        </div>
+
+        <button id="btnTheme" class="btn btn-icon" type="button" title="Toggle Dark/Light Theme" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
+
+    <!-- Validation / Status Banner -->
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Board & Playback -->
+      <section class="panel board-panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">9×9 Constraint Graph</h2>
+            <span class="badge-mono" id="boardSummary">0 given · 81 empty</span>
+          </div>
+          <div class="panel-toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="chkCandidates" checked />
+              <span>Candidates</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chkPeers" checked />
+              <span>Graph Peers</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="board-stage">
+          <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku 9 by 9 grid"></div>
+          <div class="cell-inspector-bar" id="cellInspectorBar">
+            <span>Click any cell to edit (1–9, 0/Del to clear, arrows to move)</span>
+          </div>
+        </div>
+
+        <!-- Number Pad for quick editing -->
+        <div class="numpad" aria-label="Digit input pad">
+          <button class="num-btn" data-digit="1" type="button">1</button>
+          <button class="num-btn" data-digit="2" type="button">2</button>
+          <button class="num-btn" data-digit="3" type="button">3</button>
+          <button class="num-btn" data-digit="4" type="button">4</button>
+          <button class="num-btn" data-digit="5" type="button">5</button>
+          <button class="num-btn" data-digit="6" type="button">6</button>
+          <button class="num-btn" data-digit="7" type="button">7</button>
+          <button class="num-btn" data-digit="8" type="button">8</button>
+          <button class="num-btn" data-digit="9" type="button">9</button>
+          <button class="num-btn num-clear" data-digit="0" type="button" title="Clear cell">⌫</button>
+        </div>
+
+        <!-- Playback Control Deck -->
+        <div class="playback-deck">
+          <div class="playback-row">
+            <div class="playback-buttons">
+              <button id="btnFirst" class="btn btn-icon" type="button" title="Jump to start" disabled>⏮</button>
+              <button id="btnPrev" class="btn btn-icon" type="button" title="Step backward" disabled>◀</button>
+              <button id="btnPlayPause" class="btn btn-secondary btn-play" type="button" disabled>▶ Play</button>
+              <button id="btnNext" class="btn btn-icon" type="button" title="Step forward" disabled>▶</button>
+              <button id="btnLast" class="btn btn-icon" type="button" title="Jump to end" disabled>⏭</button>
+            </div>
+            <div class="speed-control">
+              <span class="label-muted">Speed</span>
+              <select id="speedSelect" class="select-input select-sm">
+                <option value="500">0.25× (500ms)</option>
+                <option value="180">0.5× (180ms)</option>
+                <option value="70" selected>1× (70ms)</option>
+                <option value="25">3× (25ms)</option>
+                <option value="8">10× (8ms)</option>
+                <option value="1">Max (1ms)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="scrubber-row">
+            <input id="timelineSlider" class="timeline-slider" type="range" min="0" max="0" value="0" disabled />
+            <span class="scrubber-counter" id="timelineCounter">0 / 0</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Telemetry, DSATUR Inspector, Chart, Log -->
+      <aside class="telemetry-column">
+        <!-- KPI Strip -->
+        <section class="panel kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Coloring Steps</div>
+            <div class="kpi-value" id="kpiSteps">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Backtracks</div>
+            <div class="kpi-value kpi-amber" id="kpiBacktracks">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-card-inner">
+              <div class="kpi-label">Dead Ends</div>
+              <div class="kpi-value kpi-rose" id="kpiDeadEnds">0</div>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Max Depth</div>
+            <div class="kpi-value" id="kpiMaxDepth">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">C++ Runtime</div>
+            <div class="kpi-value" id="kpiTime">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Solver State</div>
+            <div class="kpi-value kpi-state" id="kpiStatus">IDLE</div>
+          </div>
+        </section>
+
+        <!-- Current DSATUR Step Inspector -->
+        <section class="panel inspector-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">DSATUR Step Inspector</h2>
+            <span class="action-pill" id="stepActionBadge">READY</span>
+          </div>
+          <div class="inspector-body" id="stepInspectorBody">
+            <div class="inspector-empty">Run <strong>Solve &amp; Visualize</strong> to inspect vertex selection, saturation degree, and available color masks.</div>
+          </div>
+        </section>
+
+        <!-- Recursion Depth Sparkline -->
+        <section class="panel chart-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Recursion Depth Profile</h2>
+            <span class="badge-mono" id="chartMeta">Depth 0</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="depthChart" viewBox="0 0 400 88" preserveAspectRatio="none" aria-label="Recursion depth over steps"></svg>
+          </div>
+        </section>
+
+        <!-- Step Execution Log -->
+        <section class="panel log-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Execution Trace Log</h2>
+            <span class="badge-mono" id="logCount">0 events</span>
+          </div>
+          <div class="log-list" id="traceLog" role="log" aria-live="polite">
+            <div class="log-empty">No trace events recorded yet.</div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Import Modal -->
+  <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="importTitle">Import 9×9 Sudoku Grid</h3>
+        <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc">Paste 81 characters (<code>0</code> or <code>.</code> for empty cells, <code>1–9</code> for clues) or 81 whitespace-separated integers.</p>
+      <textarea id="importTextarea" class="import-textarea" rows="5" placeholder="530070000600195000098000060800060003400803001700020006060000280000419005000080079"></textarea>
+      <div id="importError" class="import-error hidden"></div>
+      <div class="modal-actions">
+        <button id="btnCancelImport" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="btnConfirmImport" class="btn btn-primary" type="button">Load Grid</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

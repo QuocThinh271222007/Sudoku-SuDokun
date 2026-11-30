@@ -1,4 +1,5 @@
 #include "SudokuGraph.h"
+#include <chrono>
 
 namespace {
 int popcount(int x) {
@@ -97,4 +98,111 @@ bool SudokuGraph::solve() {
     if (!isValid()) return false;
     stepCount = 0;
     return backtrack();
+}
+
+std::vector<int> SudokuGraph::conflictingVertices() const {
+    std::vector<int> conflicts;
+    for (int v = 0; v < CELLS; ++v) {
+        if (color[v] == 0) continue;
+        for (int u : g.neighbors(v)) {
+            if (color[u] == color[v]) {
+                conflicts.push_back(v);
+                break;
+            }
+        }
+    }
+    return conflicts;
+}
+
+int SudokuGraph::edgeCount() const {
+    long long degSum = 0;
+    for (int v = 0; v < CELLS; ++v) {
+        degSum += static_cast<long long>(g.neighbors(v).size());
+    }
+    return static_cast<int>(degSum / 2);
+}
+
+bool SudokuGraph::backtrackWithTrace(int depth,
+                                     const std::function<void(const SolveEvent&)>& onEvent,
+                                     SolveStats& stats,
+                                     long long maxEvents) {
+    if (depth > stats.maxDepth) stats.maxDepth = depth;
+
+    int v = pickVertex();
+    if (v == -1) {
+        ++stats.totalEvents;
+        if (onEvent && stats.totalEvents <= maxEvents) {
+            onEvent(SolveEvent{stats.totalEvents, "solved", -1, 0, 0, 0, 0, depth, stepCount});
+        } else if (stats.totalEvents > maxEvents) {
+            stats.traceTruncated = true;
+        }
+        return true;
+    }
+
+    int mask = availableMask(v);
+    int candCount = popcount(mask);
+    if (mask == 0) {
+        ++stats.deadEndCount;
+        ++stats.totalEvents;
+        if (onEvent && stats.totalEvents <= maxEvents) {
+            onEvent(SolveEvent{stats.totalEvents, "deadend", v, 0, 0, 0, 0, depth, stepCount});
+        } else if (stats.totalEvents > maxEvents) {
+            stats.traceTruncated = true;
+        }
+        return false;
+    }
+
+    for (int c = 1; c <= N; ++c) {
+        if (!(mask & (1 << c))) continue;
+        ++stepCount;
+        ++stats.assignCount;
+        assign(v, c);
+
+        ++stats.totalEvents;
+        if (onEvent && stats.totalEvents <= maxEvents) {
+            onEvent(SolveEvent{stats.totalEvents, "assign", v, c, 0, mask, candCount, depth, stepCount});
+        } else if (stats.totalEvents > maxEvents) {
+            stats.traceTruncated = true;
+        }
+
+        if (backtrackWithTrace(depth + 1, onEvent, stats, maxEvents)) return true;
+
+        int prev = color[v];
+        unassign(v);
+        ++stats.unassignCount;
+        ++stats.totalEvents;
+        if (onEvent && stats.totalEvents <= maxEvents) {
+            onEvent(SolveEvent{stats.totalEvents, "unassign", v, 0, prev, mask, candCount, depth, stepCount});
+        } else if (stats.totalEvents > maxEvents) {
+            stats.traceTruncated = true;
+        }
+    }
+    return false;
+}
+
+bool SudokuGraph::solveWithTrace(const std::function<void(const SolveEvent&)>& onEvent,
+                                 SolveStats& stats,
+                                 long long maxEvents) {
+    stats = SolveStats{};
+    stats.vertices = CELLS;
+    stats.edges = edgeCount();
+    for (int v = 0; v < CELLS; ++v) {
+        if (color[v] != 0) ++stats.givenCount;
+        else ++stats.emptyCount;
+    }
+
+    stats.valid = isValid();
+    if (!stats.valid) {
+        stats.solved = false;
+        return false;
+    }
+
+    stepCount = 0;
+    auto t0 = std::chrono::steady_clock::now();
+    bool ok = backtrackWithTrace(0, onEvent, stats, maxEvents);
+    auto t1 = std::chrono::steady_clock::now();
+    stats.elapsedMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    stats.totalSteps = stepCount;
+    stats.solved = ok;
+    return ok;
 }

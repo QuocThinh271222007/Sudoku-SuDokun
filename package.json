@@ -1,0 +1,11 @@
+{
+  "name": "sudoku-graph-visualizer",
+  "version": "1.0.0",
+  "description": "Sudoku Graph Coloring (DSATUR + Backtracking) Algorithm Visualization Web App",
+  "main": "server.js",
+  "scripts": {
+    "build:engine": "make",
+    "start": "node server.js"
+  },
+  "license": "MIT"
+}
