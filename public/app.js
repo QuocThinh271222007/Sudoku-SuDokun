@@ -397,7 +397,7 @@
       return;
     }
 
-    const W = 400, H = 88, pad = 6;
+    const W = 400, H = 64, pad = 6;
     const maxD = Math.max(1, ...state.events.map((e) => e.depth));
     const step = Math.max(1, Math.floor(total / 250));
     const pts = [];
@@ -617,7 +617,7 @@
     } finally {
       state.isStreaming = false;
       state.streamAbort = null;
-      el.btnSolve.textContent = 'Solve & Visualize';
+      el.btnSolve.textContent = 'Solve';
       el.btnSolve.classList.remove('is-stop');
       renderTraceLog();
       updatePlaybackControls();
