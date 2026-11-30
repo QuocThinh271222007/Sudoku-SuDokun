@@ -3,80 +3,80 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SuDokun — DSATUR + Backtracking Visualizer</title>
+  <title>SuDokun — Trực quan hóa giải Sudoku (DSATUR + Backtracking)</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Command Bar -->
+    <!-- Thanh điều khiển trên -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">G₉</div>
         <div class="brand-text">
           <span class="brand-title">SuDokun</span>
-          <span class="brand-sub">DSATUR · Backtracking</span>
+          <span class="brand-sub">Tô màu đồ thị · DSATUR + Quay lui</span>
         </div>
       </div>
 
       <div class="toolbar">
-        <select id="presetSelect" class="select-input" title="Load sample board" aria-label="Preset">
-          <option value="">Presets…</option>
-          <option value="easy">Easy (30 clues)</option>
-          <option value="medium">Medium (26 clues)</option>
-          <option value="hard">Hard (22 clues)</option>
-          <option value="minimal17">17-Clue Minimal</option>
-          <option value="invalid">Conflict Demo</option>
+        <select id="presetSelect" class="select-input" title="Chọn bảng mẫu" aria-label="Bảng mẫu">
+          <option value="">Bảng mẫu…</option>
+          <option value="easy">Dễ (30 ô gợi ý)</option>
+          <option value="medium">Trung bình (26 ô gợi ý)</option>
+          <option value="hard">Khó (22 ô gợi ý)</option>
+          <option value="minimal17">Tối thiểu 17 ô</option>
+          <option value="invalid">Mẫu xung đột</option>
         </select>
 
-        <button id="btnImport" class="btn btn-ghost" type="button" title="Paste 81-char grid">Import</button>
-        <button id="btnClear" class="btn btn-ghost" type="button" title="Clear board">Clear</button>
-        <button id="btnValidate" class="btn btn-ghost" type="button" title="Validate constraints">Validate</button>
+        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập chuỗi</button>
+        <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng">Xóa bảng</button>
+        <button id="btnValidate" class="btn btn-ghost" type="button" title="Kiểm tra ràng buộc">Kiểm tra</button>
 
         <div class="divider-v"></div>
 
-        <div class="segmented" role="group" aria-label="Execution Mode">
-          <button id="modeReplay" class="seg-btn active" type="button" data-mode="replay">Replay</button>
-          <button id="modeStream" class="seg-btn" type="button" data-mode="stream">Live SSE</button>
+        <div class="segmented" role="group" aria-label="Chế độ chạy">
+          <button id="modeReplay" class="seg-btn active" type="button" data-mode="replay">Phát lại</button>
+          <button id="modeStream" class="seg-btn" type="button" data-mode="stream">Trực tiếp (SSE)</button>
         </div>
 
-        <button id="btnSolve" class="btn btn-primary" type="button">Solve</button>
-        <button id="btnTheme" class="btn btn-icon" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="btnSolve" class="btn btn-primary" type="button">Giải</button>
+        <button id="btnTheme" class="btn btn-icon" type="button" title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện">◐</button>
       </div>
     </header>
 
-    <!-- Status Banner (only shown when needed) -->
+    <!-- Thông báo trạng thái -->
     <div id="statusBanner" class="status-banner hidden" role="status"></div>
 
-    <!-- Main Workspace -->
+    <!-- Không gian làm việc chính -->
     <main class="workspace">
-      <!-- Left: 9x9 Board & Playback -->
+      <!-- Cột trái: Bảng 9x9 & Điều khiển phát lại -->
       <section class="panel board-panel">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h2 class="panel-title">Grid</h2>
-            <span class="meta-text" id="boardSummary">0 given · 81 empty</span>
+            <h2 class="panel-title">Bảng 9×9</h2>
+            <span class="meta-text" id="boardSummary">0 gợi ý · 81 trống</span>
           </div>
           <div class="panel-toggles">
             <label class="toggle-chip">
               <input type="checkbox" id="chkCandidates" checked />
-              <span>Candidates</span>
+              <span>Ứng viên</span>
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="chkPeers" checked />
-              <span>Peers</span>
+              <span>Đỉnh kề</span>
             </label>
           </div>
         </div>
 
         <div class="board-stage">
-          <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku 9 by 9 grid"></div>
+          <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Bảng Sudoku 9x9"></div>
           <div class="cell-inspector-bar" id="cellInspectorBar">
-            <span>Select a cell · type 1–9 to edit · 0/Del to clear</span>
+            <span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>
           </div>
         </div>
 
-        <!-- Mobile-only Numpad -->
-        <div class="numpad" aria-label="Digit input pad">
+        <!-- Bàn phím số cho màn hình cảm ứng/nhỏ -->
+        <div class="numpad" aria-label="Bàn phím số">
           <button class="num-btn" data-digit="1" type="button">1</button>
           <button class="num-btn" data-digit="2" type="button">2</button>
           <button class="num-btn" data-digit="3" type="button">3</button>
@@ -86,27 +86,27 @@
           <button class="num-btn" data-digit="7" type="button">7</button>
           <button class="num-btn" data-digit="8" type="button">8</button>
           <button class="num-btn" data-digit="9" type="button">9</button>
-          <button class="num-btn num-clear" data-digit="0" type="button" title="Clear cell">⌫</button>
+          <button class="num-btn num-clear" data-digit="0" type="button" title="Xóa ô">⌫</button>
         </div>
 
-        <!-- Playback Deck -->
+        <!-- Điều khiển phát lại -->
         <div class="playback-deck">
           <div class="playback-row">
             <div class="playback-buttons">
-              <button id="btnFirst" class="btn btn-icon" type="button" title="Start" disabled>⏮</button>
-              <button id="btnPrev" class="btn btn-icon" type="button" title="Previous step" disabled>◀</button>
-              <button id="btnPlayPause" class="btn btn-secondary btn-play" type="button" disabled>▶ Play</button>
-              <button id="btnNext" class="btn btn-icon" type="button" title="Next step" disabled>▶</button>
-              <button id="btnLast" class="btn btn-icon" type="button" title="End" disabled>⏭</button>
+              <button id="btnFirst" class="btn btn-icon" type="button" title="Về đầu" disabled>⏮</button>
+              <button id="btnPrev" class="btn btn-icon" type="button" title="Bước trước" disabled>◀</button>
+              <button id="btnPlayPause" class="btn btn-secondary btn-play" type="button" disabled>▶ Phát</button>
+              <button id="btnNext" class="btn btn-icon" type="button" title="Bước tiếp" disabled>▶</button>
+              <button id="btnLast" class="btn btn-icon" type="button" title="Đến cuối" disabled>⏭</button>
             </div>
             <div class="speed-control">
-              <select id="speedSelect" class="select-input select-sm" aria-label="Playback speed">
+              <select id="speedSelect" class="select-input select-sm" aria-label="Tốc độ phát">
                 <option value="500">0.25×</option>
                 <option value="180">0.5×</option>
                 <option value="70" selected>1×</option>
                 <option value="25">3×</option>
                 <option value="8">10×</option>
-                <option value="1">Max</option>
+                <option value="1">Tối đa</option>
               </select>
             </div>
           </div>
@@ -118,80 +118,80 @@
         </div>
       </section>
 
-      <!-- Right: Telemetry, Inspector & Log -->
+      <!-- Cột phải: Thống kê, Chi tiết bước & Nhật ký -->
       <aside class="telemetry-column">
-        <!-- Compact Stats Strip -->
+        <!-- Thanh chỉ số -->
         <section class="panel kpi-grid">
           <div class="kpi-card">
-            <div class="kpi-label">Steps</div>
+            <div class="kpi-label">Số bước</div>
             <div class="kpi-value" id="kpiSteps">0</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Backtracks</div>
+            <div class="kpi-label">Quay lui</div>
             <div class="kpi-value kpi-amber" id="kpiBacktracks">0</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Dead Ends</div>
+            <div class="kpi-label">Ngõ cụt</div>
             <div class="kpi-value kpi-rose" id="kpiDeadEnds">0</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Max Depth</div>
+            <div class="kpi-label">Độ sâu tối đa</div>
             <div class="kpi-value" id="kpiMaxDepth">0</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Runtime</div>
+            <div class="kpi-label">Thời gian C++</div>
             <div class="kpi-value" id="kpiTime">—</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">State</div>
-            <div class="kpi-value kpi-state" id="kpiStatus">IDLE</div>
+            <div class="kpi-label">Trạng thái</div>
+            <div class="kpi-value kpi-state" id="kpiStatus">SẴN SÀNG</div>
           </div>
         </section>
 
-        <!-- Unified Step Inspector + Depth Profile -->
+        <!-- Chi tiết bước DSATUR & Biểu đồ độ sâu -->
         <section class="panel inspector-panel">
           <div class="panel-header">
-            <h2 class="panel-title">Step Inspector</h2>
+            <h2 class="panel-title">Chi tiết bước DSATUR</h2>
             <div class="panel-title-group">
-              <span class="meta-text" id="chartMeta">Depth 0</span>
-              <span class="action-pill" id="stepActionBadge">READY</span>
+              <span class="meta-text" id="chartMeta">Độ sâu 0</span>
+              <span class="action-pill" id="stepActionBadge">SẴN SÀNG</span>
             </div>
           </div>
           <div class="inspector-body" id="stepInspectorBody">
-            <div class="inspector-empty">Run <strong>Solve</strong> to inspect DSATUR vertex selection and color masks.</div>
+            <div class="inspector-empty">Nhấn <strong>Giải</strong> để quan sát cách chọn đỉnh DSATUR và tập màu khả dụng.</div>
           </div>
           <div class="chart-wrap">
-            <svg id="depthChart" viewBox="0 0 400 64" preserveAspectRatio="none" aria-label="Recursion depth over steps"></svg>
+            <svg id="depthChart" viewBox="0 0 400 64" preserveAspectRatio="none" aria-label="Biểu đồ độ sâu đệ quy"></svg>
           </div>
         </section>
 
-        <!-- Execution Trace Log -->
+        <!-- Nhật ký thực thi -->
         <section class="panel log-panel">
           <div class="panel-header">
-            <h2 class="panel-title">Trace Log</h2>
-            <span class="meta-text" id="logCount">0 events</span>
+            <h2 class="panel-title">Nhật ký thực thi</h2>
+            <span class="meta-text" id="logCount">0 sự kiện</span>
           </div>
           <div class="log-list" id="traceLog" role="log" aria-live="polite">
-            <div class="log-empty">No events yet.</div>
+            <div class="log-empty">Chưa có sự kiện nào.</div>
           </div>
         </section>
       </aside>
     </main>
   </div>
 
-  <!-- Import Modal -->
+  <!-- Hộp thoại nhập chuỗi -->
   <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="importTitle">Import 9×9 Grid</h3>
-        <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Close">✕</button>
+        <h3 id="importTitle">Nhập bảng Sudoku 9×9</h3>
+        <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Đóng">✕</button>
       </div>
-      <p class="modal-desc">Paste 81 characters (<code>0</code> or <code>.</code> for empty, <code>1–9</code> for clues) or 81 space-separated integers.</p>
+      <p class="modal-desc">Dán 81 ký tự (<code>0</code> hoặc <code>.</code> cho ô trống, <code>1–9</code> cho số gợi ý) hoặc 81 số cách nhau bởi khoảng trắng.</p>
       <textarea id="importTextarea" class="import-textarea" rows="4" placeholder="530070000600195000098000060800060003400803001700020006060000280000419005000080079"></textarea>
       <div id="importError" class="import-error hidden"></div>
       <div class="modal-actions">
-        <button id="btnCancelImport" class="btn btn-ghost" type="button">Cancel</button>
-        <button id="btnConfirmImport" class="btn btn-primary" type="button">Load Grid</button>
+        <button id="btnCancelImport" class="btn btn-ghost" type="button">Hủy</button>
+        <button id="btnConfirmImport" class="btn btn-primary" type="button">Nạp bảng</button>
       </div>
     </div>
   </div>

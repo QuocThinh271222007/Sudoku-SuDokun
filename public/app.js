@@ -109,6 +109,28 @@
     return out;
   }
 
+  function computeCandidateMask(grid, v) {
+    if (grid[v] !== 0) return 0;
+    const r = Math.floor(v / 9);
+    const c = v % 9;
+    const br = Math.floor(r / 3) * 3;
+    const bc = Math.floor(c / 3) * 3;
+    let used = 0;
+    for (let i = 0; i < 9; i++) {
+      const rv = grid[r * 9 + i];
+      if (rv) used |= (1 << rv);
+      const cv = grid[i * 9 + c];
+      if (cv) used |= (1 << cv);
+      const bv = grid[(br + Math.floor(i / 3)) * 9 + (bc + (i % 3))];
+      if (bv) used |= (1 << bv);
+    }
+    let mask = 0;
+    for (let d = 1; d <= 9; d++) {
+      if (!(used & (1 << d))) mask |= (1 << d);
+    }
+    return mask;
+  }
+
   function setBanner(type, message) {
     if (!message) {
       el.statusBanner.className = 'status-banner hidden';
@@ -142,9 +164,16 @@
     updatePlaybackControls();
   }
 
+  const ACTION_LABELS = {
+    assign: 'TÔ MÀU',
+    unassign: 'QUAY LUI',
+    deadend: 'NGÕ CỤT',
+    solved: 'HOÀN TẤT',
+  };
+
   function parseGridString(raw) {
     const trimmed = raw.trim();
-    if (!trimmed) return { error: 'Input is empty.' };
+    if (!trimmed) return { error: 'Dữ liệu đầu vào đang trống.' };
     if (/^[0-9.\s]+$/.test(trimmed)) {
       const compact = trimmed.replace(/\s+/g, '');
       if (compact.length === 81) {
@@ -155,7 +184,7 @@
         return { grid: tokens.map(Number) };
       }
     }
-    return { error: 'Expected 81 characters (0-9 or .) or 81 space-separated digits.' };
+    return { error: 'Cần đúng 81 ký tự (0-9 hoặc .) hoặc 81 số cách nhau bởi khoảng trắng.' };
   }
 
   function loadGrid(grid) {
@@ -174,19 +203,19 @@
         body: JSON.stringify({ grid: state.initialGrid }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Validation failed');
+      if (!res.ok) throw new Error(data.error || 'Kiểm tra thất bại');
 
       state.conflicts = data.conflicts || [];
       state.candidateMasks = data.candidateMasks || new Array(81).fill(0);
-      el.boardSummary.textContent = `${data.givenCount} given · ${data.emptyCount} empty`;
+      el.boardSummary.textContent = `${data.givenCount} gợi ý · ${data.emptyCount} trống`;
 
       if (!data.valid) {
-        el.kpiStatus.textContent = 'INVALID';
-        setBanner('error', `Graph coloring conflict detected at ${data.conflicts.length} vertices (same row/col/box color).`);
+        el.kpiStatus.textContent = 'XUNG ĐỘT';
+        setBanner('error', `Phát hiện xung đột tô màu tại ${data.conflicts.length} đỉnh (trùng màu cùng hàng/cột/khối).`);
       } else {
-        if (!state.stats) el.kpiStatus.textContent = 'VALID';
+        if (!state.stats) el.kpiStatus.textContent = 'HỢP LỆ';
         if (!silent) {
-          setBanner('success', `Valid 9×9 Sudoku graph (${data.vertices} vertices, ${data.edges} edges, 0 conflicts).`);
+          setBanner('success', `Bảng hợp lệ (${data.vertices} đỉnh, ${data.edges} cạnh, 0 xung đột).`);
         } else {
           setBanner(null, '');
         }
@@ -195,7 +224,7 @@
       updateCellInspectorBar();
       return data.valid;
     } catch (err) {
-      setBanner('error', `Backend error: ${err.message}`);
+      setBanner('error', `Lỗi kết nối backend: ${err.message}`);
       return false;
     }
   }
@@ -208,7 +237,7 @@
 
   function updateCellInspectorBar() {
     if (state.selectedCell === null) {
-      el.cellInspectorBar.innerHTML = '<span>Click any cell to edit (1–9, 0/Del to clear, arrows to move)</span>';
+      el.cellInspectorBar.innerHTML = '<span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>';
       return;
     }
     const v = state.selectedCell;
@@ -218,8 +247,8 @@
     const val = state.currentGrid[v];
     const mask = state.candidateMasks[v] || 0;
     const cands = val === 0 ? maskToArray(mask) : [];
-    const candText = val !== 0 ? `Color=${val}` : `Candidates={${cands.join(',') || '∅'}}`;
-    el.cellInspectorBar.innerHTML = `<span>v=${v} (R${r}C${c}, Box ${box}) · deg=20</span><span>${candText}</span>`;
+    const candText = val !== 0 ? `Màu=${val}` : `Ứng viên={${cands.join(',') || '∅'}}`;
+    el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=20</span><span>${candText}</span>`;
   }
 
   function editSelectedCell(digit) {
@@ -283,14 +312,20 @@
 
       if (val !== 0) {
         cell.textContent = String(val);
-      } else if (state.showCandidates && state.events.length === 0 && state.candidateMasks[v]) {
-        const mask = state.candidateMasks[v];
-        let html = '<div class="candidates-grid">';
-        for (let d = 1; d <= 9; d++) {
-          html += `<span class="cand-dot">${mask & (1 << d) ? d : ''}</span>`;
+      } else if (state.showCandidates) {
+        const mask = state.events.length === 0
+          ? (state.candidateMasks[v] ?? computeCandidateMask(state.currentGrid, v))
+          : computeCandidateMask(state.currentGrid, v);
+        if (mask) {
+          let html = '<div class="candidates-grid">';
+          for (let d = 1; d <= 9; d++) {
+            html += `<span class="cand-dot">${mask & (1 << d) ? d : ''}</span>`;
+          }
+          html += '</div>';
+          cell.innerHTML = html;
+        } else {
+          cell.textContent = '';
         }
-        html += '</div>';
-        cell.innerHTML = html;
       } else {
         cell.textContent = '';
       }
@@ -317,15 +352,15 @@
       el.kpiDeadEnds.textContent = String(state.stats.deadEndCount);
       el.kpiMaxDepth.textContent = String(state.stats.maxDepth);
       el.kpiTime.textContent = `${state.stats.elapsedMs.toFixed(2)} ms`;
-      el.kpiStatus.textContent = state.stats.solved ? 'SOLVED' : (state.stats.valid ? 'UNSOLVABLE' : 'INVALID');
+      el.kpiStatus.textContent = state.stats.solved ? 'ĐÃ GIẢI' : (state.stats.valid ? 'VÔ NGHIỆM' : 'XUNG ĐỘT');
     } else {
       el.kpiSteps.textContent = String(assigns);
       el.kpiBacktracks.textContent = String(backtracks);
       el.kpiDeadEnds.textContent = String(deadEnds);
       el.kpiMaxDepth.textContent = String(maxDepth);
       if (!state.stats) {
-        el.kpiTime.textContent = state.isStreaming ? 'LIVE' : '—';
-        el.kpiStatus.textContent = state.isStreaming ? 'STREAMING' : 'IDLE';
+        el.kpiTime.textContent = state.isStreaming ? 'TRỰC TIẾP' : '—';
+        el.kpiStatus.textContent = state.isStreaming ? 'ĐANG CHẠY' : 'SẴN SÀNG';
       }
     }
   }
@@ -333,19 +368,19 @@
   function renderStepInspector(ev) {
     if (!ev) {
       el.stepActionBadge.className = 'action-pill';
-      el.stepActionBadge.textContent = 'READY';
+      el.stepActionBadge.textContent = 'SẴN SÀNG';
       el.stepInspectorBody.innerHTML =
-        '<div class="inspector-empty">Run <strong>Solve &amp; Visualize</strong> to inspect vertex selection, saturation degree, and available color masks.</div>';
+        '<div class="inspector-empty">Nhấn <strong>Giải</strong> để quan sát cách chọn đỉnh DSATUR và tập màu khả dụng.</div>';
       return;
     }
 
     el.stepActionBadge.className = `action-pill ${ev.type}`;
-    el.stepActionBadge.textContent = ev.type.toUpperCase();
+    el.stepActionBadge.textContent = ACTION_LABELS[ev.type] || ev.type.toUpperCase();
 
     if (ev.type === 'solved') {
       el.stepInspectorBody.innerHTML = `
         <div class="inspector-empty" style="color: var(--emerald); font-weight: 600;">
-          All 81 vertices validly colored in ${ev.stepCount} steps (depth ${ev.depth}).
+          Đã tô màu hợp lệ toàn bộ 81 đỉnh sau ${ev.stepCount} bước (độ sâu ${ev.depth}).
         </div>`;
       return;
     }
@@ -365,24 +400,24 @@
     el.stepInspectorBody.innerHTML = `
       <div class="inspector-grid">
         <div class="insp-metric">
-          <div class="insp-metric-label">Vertex</div>
-          <div class="insp-metric-val">v=${ev.vertex} (R${r}C${c})</div>
+          <div class="insp-metric-label">Đỉnh</div>
+          <div class="insp-metric-val">v=${ev.vertex} (H${r}C${c})</div>
         </div>
         <div class="insp-metric">
-          <div class="insp-metric-label">Box / Depth</div>
-          <div class="insp-metric-val">B${box} · d=${ev.depth}</div>
+          <div class="insp-metric-label">Khối / Độ sâu</div>
+          <div class="insp-metric-val">K${box} · d=${ev.depth}</div>
         </div>
         <div class="insp-metric">
-          <div class="insp-metric-label">DSATUR Sat.</div>
-          <div class="insp-metric-val">${sat} / 9 (${ev.candidateCount} free)</div>
+          <div class="insp-metric-label">Bão hòa DSATUR</div>
+          <div class="insp-metric-val">${sat} / 9 (còn ${ev.candidateCount})</div>
         </div>
         <div class="insp-metric">
-          <div class="insp-metric-label">Color</div>
+          <div class="insp-metric-label">Màu (Giá trị)</div>
           <div class="insp-metric-val">${ev.type === 'assign' ? ev.value : (ev.type === 'unassign' ? `↩ ${ev.prevValue}` : '∅')}</div>
         </div>
       </div>
       <div class="cand-chips">
-        <span class="label-muted" style="margin-right:4px;">availableMask:</span>
+        <span class="label-muted" style="margin-right:4px;">Màu khả dụng:</span>
         ${chipsHtml}
       </div>
     `;
@@ -393,7 +428,7 @@
     const total = state.events.length;
     if (total === 0) {
       svg.innerHTML = '';
-      el.chartMeta.textContent = 'Depth 0';
+      el.chartMeta.textContent = 'Độ sâu 0';
       return;
     }
 
@@ -414,7 +449,7 @@
     const curIdx = Math.max(0, state.cursor - 1);
     const curX = total > 1 ? pad + (curIdx / (total - 1)) * (W - pad * 2) : pad;
     const curDepth = state.cursor > 0 ? state.events[curIdx].depth : 0;
-    el.chartMeta.textContent = `Depth ${curDepth} / Max ${maxD}`;
+    el.chartMeta.textContent = `Độ sâu ${curDepth} / Tối đa ${maxD}`;
 
     svg.innerHTML = `
       <polyline fill="none" stroke="var(--accent)" stroke-width="1.6" points="${pts.join(' ')}" />
@@ -424,9 +459,9 @@
 
   function renderTraceLog() {
     const total = state.events.length;
-    el.logCount.textContent = `${total} events`;
+    el.logCount.textContent = `${total} sự kiện`;
     if (total === 0) {
-      el.traceLog.innerHTML = '<div class="log-empty">No trace events recorded yet.</div>';
+      el.traceLog.innerHTML = '<div class="log-empty">Chưa có sự kiện nào.</div>';
       return;
     }
 
@@ -438,7 +473,7 @@
     if (total > maxRender) {
       const note = document.createElement('div');
       note.className = 'log-empty';
-      note.textContent = `Showing first ${maxRender} of ${total} events in log (use timeline slider to scrub all events).`;
+      note.textContent = `Đang hiển thị ${maxRender} / ${total} sự kiện đầu tiên (kéo thanh thời gian để xem toàn bộ).`;
       frag.appendChild(note);
     }
     el.traceLog.innerHTML = '';
@@ -450,19 +485,19 @@
     const row = document.createElement('div');
     row.className = 'log-row';
     row.dataset.cursor = String(idx);
-    const pos = ev.vertex >= 0 ? `R${Math.floor(ev.vertex / 9) + 1}C${(ev.vertex % 9) + 1}` : 'ALL';
+    const pos = ev.vertex >= 0 ? `H${Math.floor(ev.vertex / 9) + 1}C${(ev.vertex % 9) + 1}` : 'TẤT CẢ';
     const detail =
       ev.type === 'assign'
-        ? `color=${ev.value} cands={${maskToArray(ev.candidateMask).join(',')}}`
+        ? `màu=${ev.value} · khả dụng={${maskToArray(ev.candidateMask).join(',')}}`
         : ev.type === 'unassign'
-        ? `revert ${ev.prevValue} → 0`
+        ? `hoàn tác ${ev.prevValue} → 0`
         : ev.type === 'deadend'
-        ? '0 candidates left'
-        : `done in ${ev.stepCount} steps`;
+        ? 'hết màu khả dụng'
+        : `xong sau ${ev.stepCount} bước`;
 
     row.innerHTML = `
       <span>#${ev.seq}</span>
-      <span class="log-type-${ev.type}">${ev.type.toUpperCase()}</span>
+      <span class="log-type-${ev.type}">${ACTION_LABELS[ev.type] || ev.type.toUpperCase()}</span>
       <span>${pos} (d=${ev.depth})</span>
       <span>${detail}</span>
     `;
@@ -495,7 +530,7 @@
     el.timelineSlider.max = String(state.events.length);
     el.timelineSlider.value = String(state.cursor);
     el.timelineCounter.textContent = `${state.cursor} / ${state.events.length}`;
-    el.btnPlayPause.textContent = state.isPlaying ? '⏸ Pause' : '▶ Play';
+    el.btnPlayPause.textContent = state.isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
   }
 
   function startPlayback() {
@@ -521,7 +556,7 @@
 
   async function runReplaySolve() {
     resetTrace();
-    setBanner('info', 'Solving in C++ SudokuGraph backend…');
+    setBanner('info', 'Đang giải bằng backend C++ SudokuGraph…');
     el.btnSolve.disabled = true;
 
     try {
@@ -531,14 +566,14 @@
         body: JSON.stringify({ grid: state.initialGrid }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Solve request failed');
+      if (!res.ok) throw new Error(data.error || 'Yêu cầu giải thất bại');
 
       state.conflicts = data.conflicts || [];
       state.events = data.events || [];
       state.stats = data.stats || null;
 
       if (!data.valid) {
-        setBanner('error', `Invalid input board: ${state.conflicts.length} conflicting vertices.`);
+        setBanner('error', `Bảng đầu vào không hợp lệ: có ${state.conflicts.length} đỉnh xung đột.`);
         renderBoard();
         renderKPIs(0);
         return;
@@ -548,16 +583,16 @@
       renderDepthChart();
       updatePlaybackControls();
 
-      const truncNote = data.stats?.traceTruncated ? ' (trace capped at 50,000 events)' : '';
+      const truncNote = data.stats?.traceTruncated ? ' (lịch sử giới hạn ở 50.000 sự kiện)' : '';
       if (data.solved) {
-        setBanner('success', `Solved in ${data.stats.totalSteps} coloring steps (${data.stats.elapsedMs.toFixed(2)} ms)${truncNote}. Playing trace…`);
+        setBanner('success', `Đã giải xong trong ${data.stats.totalSteps} bước tô màu (${data.stats.elapsedMs.toFixed(2)} ms)${truncNote}. Đang phát lại…`);
         startPlayback();
       } else {
-        setBanner('warn', `No solution exists after ${data.stats.totalSteps} steps (${data.stats.elapsedMs.toFixed(2)} ms).`);
+        setBanner('warn', `Không có lời giải sau ${data.stats.totalSteps} bước (${data.stats.elapsedMs.toFixed(2)} ms).`);
         applyCursor(state.events.length);
       }
     } catch (err) {
-      setBanner('error', `Solver error: ${err.message}`);
+      setBanner('error', `Lỗi bộ giải: ${err.message}`);
     } finally {
       el.btnSolve.disabled = false;
     }
@@ -572,10 +607,10 @@
     resetTrace();
     state.isStreaming = true;
     state.streamAbort = new AbortController();
-    el.btnSolve.textContent = 'Stop Stream';
+    el.btnSolve.textContent = 'Dừng';
     el.btnSolve.classList.add('is-stop');
-    el.kpiStatus.textContent = 'STREAMING';
-    setBanner('info', 'Streaming live DSATUR + Backtracking events from C++ backend…');
+    el.kpiStatus.textContent = 'ĐANG CHẠY';
+    setBanner('info', 'Đang nhận luồng sự kiện DSATUR + Quay lui trực tiếp từ C++…');
     updatePlaybackControls();
 
     try {
@@ -585,7 +620,7 @@
         body: JSON.stringify({ grid: state.initialGrid }),
         signal: state.streamAbort.signal,
       });
-      if (!res.ok || !res.body) throw new Error('Stream failed to start');
+      if (!res.ok || !res.body) throw new Error('Không thể khởi tạo luồng SSE');
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -610,14 +645,14 @@
       }
     } catch (err) {
       if (err.name === 'AbortError') {
-        setBanner('warn', 'Live stream stopped by user.');
+        setBanner('warn', 'Đã dừng luồng trực tiếp.');
       } else {
-        setBanner('error', `Stream error: ${err.message}`);
+        setBanner('error', `Lỗi luồng SSE: ${err.message}`);
       }
     } finally {
       state.isStreaming = false;
       state.streamAbort = null;
-      el.btnSolve.textContent = 'Solve';
+      el.btnSolve.textContent = 'Giải';
       el.btnSolve.classList.remove('is-stop');
       renderTraceLog();
       updatePlaybackControls();
@@ -628,7 +663,7 @@
     if (eventName === 'meta') {
       state.conflicts = payload.conflicts || [];
       if (!payload.valid) {
-        setBanner('error', `Invalid input board: ${state.conflicts.length} conflicting vertices.`);
+        setBanner('error', `Bảng đầu vào không hợp lệ: có ${state.conflicts.length} đỉnh xung đột.`);
       }
     } else if (eventName === 'step') {
       state.events.push(payload);
@@ -637,12 +672,12 @@
       state.stats = payload.stats;
       applyCursor(state.events.length);
       if (payload.solved) {
-        setBanner('success', `Stream complete: Solved in ${payload.stats.totalSteps} steps (${payload.stats.elapsedMs.toFixed(2)} ms).`);
+        setBanner('success', `Hoàn tất: Đã giải sau ${payload.stats.totalSteps} bước (${payload.stats.elapsedMs.toFixed(2)} ms).`);
       } else if (payload.stats.valid) {
-        setBanner('warn', `Stream complete: Unsolvable after ${payload.stats.totalSteps} steps.`);
+        setBanner('warn', `Hoàn tất: Vô nghiệm sau ${payload.stats.totalSteps} bước.`);
       }
     } else if (eventName === 'error') {
-      setBanner('error', payload.error || 'Stream error');
+      setBanner('error', payload.error || 'Lỗi luồng SSE');
     }
   }
 
