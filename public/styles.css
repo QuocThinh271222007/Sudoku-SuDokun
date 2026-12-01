@@ -1,69 +1,69 @@
 :root {
-  --bg-canvas: #f8fafc;
+  --bg-canvas: #f6f7f9;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --bg-hover: #e2e8f0;
-  --border: #e2e8f0;
-  --border-box: #475569;
+  --bg-subtle: #eef0f3;
+  --bg-hover: #e4e7ec;
+  --border: #dfe3e8;
+  --border-box: #3f4754;
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  --text-primary: #181c24;
+  --text-secondary: #525b6b;
+  --text-muted: #8a94a6;
 
-  --accent: #4f46e5;
-  --accent-soft: #eef2ff;
-  --accent-hover: #4338ca;
+  --accent: #2f528f;
+  --accent-soft: #edf1f7;
+  --accent-hover: #244173;
 
-  --cyan: #0284c7;
-  --cyan-soft: #e0f2fe;
+  --cyan: #2b5c8f;
+  --cyan-soft: #eaf0f6;
 
-  --amber: #d97706;
-  --amber-soft: #fef3c7;
+  --amber: #9a6715;
+  --amber-soft: #f8f1e1;
 
-  --rose: #e11d48;
-  --rose-soft: #ffe4e6;
+  --rose: #a83232;
+  --rose-soft: #f7ebeb;
 
-  --emerald: #059669;
-  --emerald-soft: #d1fae5;
+  --emerald: #266b46;
+  --emerald-soft: #eaf3ee;
 
-  --peer-bg: #f4f7fb;
-  --given-bg: #f8fafc;
+  --peer-bg: #f3f5f8;
+  --given-bg: #f8f9fb;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius: 10px;
+  --radius: 6px;
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #090d16;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
-  --bg-hover: #334155;
-  --border: #1e293b;
-  --border-box: #64748b;
+  --bg-canvas: #121418;
+  --bg-surface: #191c22;
+  --bg-subtle: #22262e;
+  --bg-hover: #2c313c;
+  --border: #2a2f3a;
+  --border-box: #5b6475;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --text-primary: #e6e8ec;
+  --text-secondary: #9ba3b2;
+  --text-muted: #6c7585;
 
-  --accent: #6366f1;
-  --accent-soft: rgba(99, 102, 241, 0.15);
-  --accent-hover: #818cf8;
+  --accent: #6e8fc2;
+  --accent-soft: rgba(110, 143, 194, 0.14);
+  --accent-hover: #83a1cf;
 
-  --cyan: #38bdf8;
-  --cyan-soft: rgba(56, 189, 248, 0.15);
+  --cyan: #6e9bc9;
+  --cyan-soft: rgba(110, 155, 201, 0.14);
 
-  --amber: #fbbf24;
-  --amber-soft: rgba(251, 191, 36, 0.14);
+  --amber: #c49a52;
+  --amber-soft: rgba(196, 154, 82, 0.14);
 
-  --rose: #fb7185;
-  --rose-soft: rgba(251, 113, 133, 0.15);
+  --rose: #c96f6f;
+  --rose-soft: rgba(201, 111, 111, 0.14);
 
-  --emerald: #34d399;
-  --emerald-soft: rgba(52, 211, 153, 0.15);
+  --emerald: #63a37e;
+  --emerald-soft: rgba(99, 163, 126, 0.14);
 
-  --peer-bg: rgba(148, 163, 184, 0.08);
-  --given-bg: #151e2e;
+  --peer-bg: rgba(255, 255, 255, 0.03);
+  --given-bg: #1e222a;
 }
 
 * {
@@ -116,9 +116,9 @@ html, body {
 .brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: #fff;
+  border-radius: 5px;
+  background: var(--text-primary);
+  color: var(--bg-surface);
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 13px;
@@ -250,7 +250,7 @@ html, body {
 .seg-btn.active {
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--border);
 }
 
 /* Status Banner */
@@ -388,32 +388,28 @@ html, body {
 }
 
 .cell.is-selected {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
   z-index: 2;
 }
 
 .cell.is-active-assign {
   background: var(--cyan-soft);
   color: var(--cyan);
-  outline: 2px solid var(--cyan);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1.5px var(--cyan);
   z-index: 3;
 }
 
 .cell.is-active-unassign {
   background: var(--amber-soft);
   color: var(--amber);
-  outline: 2px solid var(--amber);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1.5px var(--amber);
   z-index: 3;
 }
 
 .cell.is-active-deadend, .cell.is-conflict {
   background: var(--rose-soft);
   color: var(--rose);
-  outline: 2px solid var(--rose);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1.5px var(--rose);
   z-index: 3;
 }
 
@@ -720,7 +716,6 @@ html, body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
 }
 
 .modal-header {
