@@ -31,6 +31,12 @@
         <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập chuỗi</button>
         <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng">Xóa bảng</button>
         <button id="btnValidate" class="btn btn-ghost" type="button" title="Kiểm tra ràng buộc">Kiểm tra</button>
+        <select id="levelSelect" class="select-input" aria-label="Độ khó">
+          <option value="easy">Dễ</option>
+          <option value="medium">Trung bình</option>
+          <option value="hard">Khó</option>
+        </select>
+        <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới">Game mới</button>
 
         <div class="divider-v"></div>
 
@@ -58,18 +64,25 @@
           </div>
           <div class="panel-toggles">
             <label class="toggle-chip">
-              <input type="checkbox" id="chkCandidates" checked />
+              <input type="checkbox" id="chkCandidates" />
               <span>Ứng viên</span>
             </label>
             <label class="toggle-chip">
               <input type="checkbox" id="chkPeers" checked />
               <span>Đỉnh kề</span>
             </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chkGraph" checked />
+              <span>Chế độ đồ thị</span>
+            </label>
           </div>
         </div>
 
         <div class="board-stage">
-          <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Bảng Sudoku 9x9"></div>
+          <div class="board-wrap">
+            <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Bảng Sudoku 9x9"></div>
+            <svg id="graphOverlay" class="graph-overlay" aria-hidden="true"></svg>
+          </div>
           <div class="cell-inspector-bar" id="cellInspectorBar">
             <span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>
           </div>
@@ -87,6 +100,19 @@
           <button class="num-btn" data-digit="8" type="button">8</button>
           <button class="num-btn" data-digit="9" type="button">9</button>
           <button class="num-btn num-clear" data-digit="0" type="button" title="Xóa ô">⌫</button>
+        </div>
+
+        <div class="game-bar">
+          <div>
+            <span class="game-stat" id="gameTimer">00:00</span>
+            <span class="game-stat" id="gameErrors">Lỗi: 0</span>
+          </div>
+          <div class="game-actions">
+            <button id="btnUndo" class="btn" type="button">Hoàn tác</button>
+            <button id="btnNote" class="btn" type="button">Ghi chú: Tắt</button>
+            <button id="btnHint" class="btn" type="button">Gợi ý</button>
+            <button id="btnBackToGame" class="btn btn-secondary hidden" type="button">Về ván chơi</button>
+          </div>
         </div>
 
         <!-- Điều khiển phát lại -->

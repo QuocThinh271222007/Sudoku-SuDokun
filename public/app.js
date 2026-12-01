@@ -24,9 +24,21 @@
     isStreaming: false,
     playTimer: null,
     streamAbort: null,
-    showCandidates: true,
+    showCandidates: false,   // mặc định tắt: ứng viên tự động làm lộ đáp án, Ghi chú mới có ý nghĩa
     showPeers: true,
     solvedComplete: false,
+        // --- TV4: chế độ chơi ---
+    gameMode: false,
+    solution: null,
+    notes: Array.from({ length: 81 }, () => new Set()),
+    noteMode: false,
+    undoStack: [],
+    errors: 0,
+    playerSnapshot: null,
+    elapsedMs: 0,
+    timerStartedAt: 0,
+    timerId: null,
+    showGraph: true,
   };
 
   // DOM Elements
@@ -71,6 +83,16 @@
     btnCloseImport: document.getElementById('btnCloseImport'),
     btnCancelImport: document.getElementById('btnCancelImport'),
     btnConfirmImport: document.getElementById('btnConfirmImport'),
+    gameTimer: document.getElementById('gameTimer'),
+    gameErrors: document.getElementById('gameErrors'),
+    levelSelect: document.getElementById('levelSelect'),
+    btnNewGame: document.getElementById('btnNewGame'),
+    btnUndo: document.getElementById('btnUndo'),
+    btnNote: document.getElementById('btnNote'),
+    btnHint: document.getElementById('btnHint'),
+    btnBackToGame: document.getElementById('btnBackToGame'),
+    chkGraph: document.getElementById('chkGraph'),
+    graphOverlay: document.getElementById('graphOverlay'),
   };
 
   const cellEls = [];
@@ -130,7 +152,34 @@
     }
     return mask;
   }
+    // ===== TV4: đỉnh kề, xung đột, ghi chú =====
+  const NEIGHBORS = Array.from({ length: 81 }, (_, v) => {
+    const list = [];
+    for (let u = 0; u < 81; u++) if (arePeers(v, u)) list.push(u);
+    return list; // đúng 20 đỉnh kề
+  });
 
+  function popcount(x) {
+    let c = 0;
+    while (x) { x &= x - 1; c++; }
+    return c;
+  }
+
+  // Cập nhật danh sách đỉnh đang trùng màu với đỉnh kề (chạy cục bộ, không gọi backend)
+  function refreshConflicts() {
+    const bad = [];
+    for (let v = 0; v < 81; v++) {
+      const c = state.currentGrid[v];
+      if (c && NEIGHBORS[v].some((u) => state.currentGrid[u] === c)) bad.push(v);
+    }
+    state.conflicts = bad;
+  }
+
+  function cornerHtml(has) {
+    let html = '<div class="candidates-grid">';
+    for (let d = 1; d <= 9; d++) html += `<span class="cand-dot">${has(d) ? d : ''}</span>`;
+    return html + '</div>';
+  }
   function setBanner(type, message) {
     if (!message) {
       el.statusBanner.className = 'status-banner hidden';
@@ -187,11 +236,26 @@
     return { error: 'Cần đúng 81 ký tự (0-9 hoặc .) hoặc 81 số cách nhau bởi khoảng trắng.' };
   }
 
-  function loadGrid(grid) {
+    function loadGrid(grid, asGame = true) {
     state.initialGrid = [...grid];
     state.conflicts = [];
+    state.solution = null;
+    state.notes = Array.from({ length: 81 }, () => new Set());
+    state.undoStack = [];
+    state.errors = 0;
+    state.noteMode = false;
+    state.playerSnapshot = null;
     resetTrace();
+    state.gameMode = asGame;
+    if (asGame) {
+      startTimer(true);
+    } else {
+      stopTimer();
+      state.elapsedMs = 0;
+      tickTimer();
+    }
     renderBoard();
+    updateGameHud();
     validateBoard(true);
   }
 
@@ -208,6 +272,23 @@
       state.conflicts = data.conflicts || [];
       state.candidateMasks = data.candidateMasks || new Array(81).fill(0);
       el.boardSummary.textContent = `${data.givenCount} gợi ý · ${data.emptyCount} trống`;
+
+      // Đang chơi: backend chỉ kiểm tra ĐỀ GỐC, còn xung đột của người chơi tính cục bộ
+      if (state.gameMode && state.events.length === 0) {
+        if (data.valid) {
+          refreshConflicts();
+          if (state.conflicts.length > 0) {
+            setBanner('error', `Bàn của bạn có ${state.conflicts.length} đỉnh trùng màu với đỉnh kề (ô màu đỏ).`);
+          } else if (!silent) {
+            setBanner('success', `Chưa có xung đột (${data.vertices} đỉnh, ${data.edges} cạnh).`);
+          } else {
+            setBanner(null, '');
+          }
+          renderBoard();
+          updateCellInspectorBar();
+          return state.conflicts.length === 0;
+        }
+      }
 
       if (!data.valid) {
         el.kpiStatus.textContent = 'XUNG ĐỘT';
@@ -245,22 +326,209 @@
     const c = (v % 9) + 1;
     const box = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3) + 1;
     const val = state.currentGrid[v];
-    const mask = state.candidateMasks[v] || 0;
+    const mask = computeCandidateMask(state.currentGrid, v);
     const cands = val === 0 ? maskToArray(mask) : [];
     const candText = val !== 0 ? `Màu=${val}` : `Ứng viên={${cands.join(',') || '∅'}}`;
     el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=20</span><span>${candText}</span>`;
   }
 
-  function editSelectedCell(digit) {
+    function editSelectedCell(digit) {
     if (state.isStreaming || state.selectedCell === null) return;
-    if (state.events.length > 0) {
-      // Editing exits replay mode back to editable board
-      resetTrace();
+    const v = state.selectedCell;
+
+    // Chế độ soạn đề (sau khi bấm "Xóa bảng"): giữ hành vi cũ
+    if (!state.gameMode) {
+      if (state.events.length > 0) resetTrace();
+      state.initialGrid[v] = digit;
+      state.currentGrid[v] = digit;
+      renderBoard();
+      validateBoard(true);
+      return;
     }
-    state.initialGrid[state.selectedCell] = digit;
-    state.currentGrid[state.selectedCell] = digit;
+
+    if (state.events.length > 0) exitReplay();        // đang xem mô phỏng -> về bàn chơi
+    if (state.initialGrid[v] !== 0) return;           // KHÓA đỉnh của đề bài
+
+    if (state.noteMode && digit !== 0) {              // chế độ ghi chú
+      if (state.currentGrid[v] !== 0) return;
+      const s = state.notes[v];
+      if (s.has(digit)) s.delete(digit); else s.add(digit);
+      renderBoard();
+      return;
+    }
+    placeDigit(v, digit, true);
+  }
+
+  // ===== TV4: logic game =====
+  function placeDigit(v, digit, countError) {
+    const prev = state.currentGrid[v];
+    if (prev === digit) return;
+    state.undoStack.push({ v, prev, prevNotes: new Set(state.notes[v]) });
+    state.currentGrid[v] = digit;
+    state.notes[v].clear();
+    refreshConflicts();
+    if (countError && digit !== 0 && state.conflicts.includes(v)) state.errors++;
     renderBoard();
-    validateBoard(true);
+    updateGameHud();
+    checkWin();
+  }
+
+  function undo() {
+    if (!state.gameMode || state.events.length > 0) return;
+    const m = state.undoStack.pop();
+    if (!m) return;
+    state.currentGrid[m.v] = m.prev;
+    state.notes[m.v] = m.prevNotes;
+    refreshConflicts();
+    renderBoard();
+    updateGameHud();
+  }
+
+  function checkWin() {
+    if (!state.gameMode || state.events.length > 0) return;
+    if (state.currentGrid.includes(0) || state.conflicts.length > 0) return;
+    stopTimer();
+    setBanner('success',
+      `Chúc mừng! 81 đỉnh đã được tô màu hợp lệ. Thời gian ${el.gameTimer.textContent}, ${state.errors} lỗi.`);
+  }
+
+  // Đồng hồ (có tạm dừng / chạy tiếp khi xem mô phỏng)
+  function startTimer(reset = true) {
+    stopTimer();
+    if (reset) state.elapsedMs = 0;
+    state.timerStartedAt = Date.now();
+    state.timerId = setInterval(tickTimer, 250);
+    tickTimer();
+  }
+  function stopTimer() {
+    if (state.timerId) {
+      state.elapsedMs += Date.now() - state.timerStartedAt;
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+    tickTimer();
+  }
+  function tickTimer() {
+    const ms = state.elapsedMs + (state.timerId ? Date.now() - state.timerStartedAt : 0);
+    const s = Math.floor(ms / 1000);
+    el.gameTimer.textContent =
+      String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function updateGameHud() {
+    el.gameErrors.textContent = `Lỗi: ${state.errors}`;
+    el.btnNote.textContent = `Ghi chú: ${state.noteMode ? 'Bật' : 'Tắt'}`;
+    el.btnNote.classList.toggle('is-on', state.noteMode);
+    const inReplay = state.events.length > 0 || state.isStreaming;
+    const lock = !state.gameMode || inReplay;
+    el.btnUndo.disabled = lock || state.undoStack.length === 0;
+    el.btnHint.disabled = lock;
+    el.btnNote.disabled = lock;
+    el.btnBackToGame.classList.toggle('hidden', !(state.gameMode && state.playerSnapshot));
+  }
+
+  // Ván mới (tạm lấy từ PRESETS rồi hoán vị chữ số để mỗi ván khác nhau,
+  // hoán vị màu vẫn giữ tính hợp lệ và nghiệm duy nhất; thay bằng generator của TV2 sau)
+  function pickPuzzle(level) {
+    const base = PRESETS[level].split('').map(Number);
+    const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let i = digits.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [digits[i], digits[j]] = [digits[j], digits[i]];
+    }
+    return base.map((x) => (x === 0 ? 0 : digits[x - 1]));
+  }
+  function newGame() {
+    loadGrid(pickPuzzle(el.levelSelect.value), true);
+  }
+
+  // Lưu bàn người chơi trước khi chạy mô phỏng, và khôi phục khi thoát
+  function snapshotPlayerBoard() {
+    if (state.gameMode && !state.playerSnapshot) {
+      state.playerSnapshot = [...state.currentGrid];
+      stopTimer();
+    }
+  }
+  function exitReplay() {
+    stopPlayback();
+    if (state.streamAbort) state.streamAbort.abort();
+    state.events = [];
+    state.stats = null;
+    state.cursor = 0;
+    state.solvedComplete = false;
+    state.currentGrid = state.playerSnapshot ? [...state.playerSnapshot] : [...state.initialGrid];
+    state.playerSnapshot = null;
+    refreshConflicts();
+    setBanner(null, '');
+    renderKPIs();
+    renderStepInspector(null);
+    renderDepthChart();
+    renderTraceLog();
+    updatePlaybackControls();
+    renderBoard();
+    if (state.gameMode) startTimer(false);
+  }
+
+  // Hint: ô trống có ít màu hợp lệ nhất (MRV/DSATUR), điền màu từ lời giải của backend C++
+  async function useHint() {
+    if (!state.gameMode || state.events.length > 0 || state.isStreaming) return;
+    try {
+      if (!state.solution) {
+        const res = await fetch('/api/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grid: state.initialGrid }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Không lấy được lời giải');
+        if (!d.solved) { setBanner('warn', 'Đề này không có lời giải.'); return; }
+        state.solution = d.finalGrid;
+      }
+    } catch (err) {
+      setBanner('error', `Lỗi gợi ý: ${err.message}`);
+      return;
+    }
+    let best = -1, bestCnt = 10;
+    for (let v = 0; v < 81; v++) {
+      if (state.currentGrid[v] !== 0) continue;
+      const cnt = popcount(computeCandidateMask(state.currentGrid, v));
+      if (cnt < bestCnt) { bestCnt = cnt; best = v; }
+    }
+    if (best < 0) return;
+    if (bestCnt === 0) {
+      setBanner('warn', 'Có ô đang điền sai khiến một đỉnh hết màu hợp lệ. Hãy kiểm tra các ô màu đỏ.');
+      return;
+    }
+    state.selectedCell = best;
+    setBanner('info', `Gợi ý: đỉnh v=${best} chỉ còn ${bestCnt} màu hợp lệ, tô màu ${state.solution[best]}.`);
+    placeDigit(best, state.solution[best], false);   // đặt SAU banner để thông báo thắng không bị đè
+    updateCellInspectorBar();
+  }
+
+  // Vẽ 20 cạnh từ tâm đỉnh v tới tâm các đỉnh kề (điểm nhấn đồ án)
+  function drawEdges(v) {
+    const svg = el.graphOverlay;
+    svg.innerHTML = '';
+    if (!state.showGraph || v === null || v === undefined || v < 0) return;
+    const box = svg.getBoundingClientRect();
+    if (!box.width) return;
+    svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    const center = (i) => {
+      const r = cellEls[i].getBoundingClientRect();
+      return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2];
+    };
+    const [x1, y1] = center(v);
+    const cv = state.currentGrid[v];
+    let html = '';
+    for (const u of NEIGHBORS[v]) {
+      const [x2, y2] = center(u);
+      const clash = cv !== 0 && state.currentGrid[u] === cv;   // hai đỉnh kề cùng màu -> cạnh đỏ
+      const col = clash ? 'var(--rose)' : 'var(--accent)';
+      html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${clash ? 2 : 1}" opacity="${clash ? 0.9 : 0.35}"/>`;
+      html += `<circle cx="${x2}" cy="${y2}" r="3" fill="${col}"/>`;
+    }
+    html += `<circle cx="${x1}" cy="${y1}" r="5" fill="var(--accent)"/>`;
+    svg.innerHTML = html;
   }
 
   function applyCursor(targetCursor) {
@@ -312,24 +580,17 @@
 
       if (val !== 0) {
         cell.textContent = String(val);
+      } else if (state.gameMode && state.events.length === 0 && state.notes[v].size > 0) {
+        cell.innerHTML = cornerHtml((d) => state.notes[v].has(d));   // ghi chú của người chơi
       } else if (state.showCandidates) {
-        const mask = state.events.length === 0
-          ? (state.candidateMasks[v] ?? computeCandidateMask(state.currentGrid, v))
-          : computeCandidateMask(state.currentGrid, v);
-        if (mask) {
-          let html = '<div class="candidates-grid">';
-          for (let d = 1; d <= 9; d++) {
-            html += `<span class="cand-dot">${mask & (1 << d) ? d : ''}</span>`;
-          }
-          html += '</div>';
-          cell.innerHTML = html;
-        } else {
-          cell.textContent = '';
-        }
+        const mask = computeCandidateMask(state.currentGrid, v);
+        if (mask) cell.innerHTML = cornerHtml((d) => Boolean(mask & (1 << d)));
+        else cell.textContent = '';
       } else {
         cell.textContent = '';
       }
     }
+    drawEdges(focusVertex);
   }
 
   function renderKPIs(upToCursor = state.events.length) {
@@ -531,6 +792,8 @@
     el.timelineSlider.value = String(state.cursor);
     el.timelineCounter.textContent = `${state.cursor} / ${state.events.length}`;
     el.btnPlayPause.textContent = state.isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
+
+    updateGameHud();
   }
 
   function startPlayback() {
@@ -555,6 +818,7 @@
   }
 
   async function runReplaySolve() {
+    snapshotPlayerBoard();
     resetTrace();
     setBanner('info', 'Đang giải bằng backend C++ SudokuGraph…');
     el.btnSolve.disabled = true;
@@ -573,7 +837,10 @@
       state.stats = data.stats || null;
 
       if (!data.valid) {
-        setBanner('error', `Bảng đầu vào không hợp lệ: có ${state.conflicts.length} đỉnh xung đột.`);
+        const n = state.conflicts.length;
+        if (state.playerSnapshot) exitReplay();     // trả lại bàn đang chơi
+        state.conflicts = data.conflicts || [];
+        setBanner('error', `Bảng đầu vào không hợp lệ: có ${n} đỉnh xung đột.`);
         renderBoard();
         renderKPIs(0);
         return;
@@ -592,6 +859,7 @@
         applyCursor(state.events.length);
       }
     } catch (err) {
+      if (state.playerSnapshot) exitReplay();       // lỗi mạng: không làm mất ván đang chơi
       setBanner('error', `Lỗi bộ giải: ${err.message}`);
     } finally {
       el.btnSolve.disabled = false;
@@ -603,6 +871,7 @@
       state.streamAbort.abort();
       return;
     }
+    snapshotPlayerBoard();  
 
     resetTrace();
     state.isStreaming = true;
@@ -691,8 +960,21 @@
       e.target.value = '';
     });
 
+    // ===== TV4: sự kiện của chế độ chơi (phải nằm NGOÀI handler của presetSelect) =====
+    el.chkGraph.addEventListener('change', (e) => {
+      state.showGraph = e.target.checked;
+      renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null);
+    });
+    el.btnNewGame.addEventListener('click', newGame);
+    el.btnUndo.addEventListener('click', undo);
+    el.btnNote.addEventListener('click', () => { state.noteMode = !state.noteMode; updateGameHud(); });
+    el.btnHint.addEventListener('click', useHint);
+    el.btnBackToGame.addEventListener('click', exitReplay);
+    window.addEventListener('resize', () =>
+      renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null));
+
     el.btnClear.addEventListener('click', () => {
-      loadGrid(new Array(81).fill(0));
+      loadGrid(new Array(81).fill(0), false);   // chế độ soạn đề, không chấm điểm
     });
 
     el.btnValidate.addEventListener('click', () => validateBoard(false));
@@ -731,9 +1013,18 @@
       btn.addEventListener('click', () => editSelectedCell(Number(btn.dataset.digit)));
     });
 
-    document.addEventListener('keydown', (e) => {
+        document.addEventListener('keydown', (e) => {
       if (!el.importModal.classList.contains('hidden')) return;
+      // Không chiếm phím khi đang thao tác trên select / ô nhập / thanh trượt
+      if (e.target.closest && e.target.closest('select, textarea, input')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undo();
+        return;
+      }
       if (state.selectedCell === null) return;
+      const v = state.selectedCell;
+      const r = Math.floor(v / 9), c = v % 9;
       if (e.key >= '1' && e.key <= '9') {
         e.preventDefault();
         editSelectedCell(Number(e.key));
@@ -741,17 +1032,13 @@
         e.preventDefault();
         editSelectedCell(0);
       } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        selectCell((state.selectedCell + 1) % 81);
+        e.preventDefault(); selectCell(r * 9 + (c + 1) % 9);
       } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        selectCell((state.selectedCell + 80) % 81);
+        e.preventDefault(); selectCell(r * 9 + (c + 8) % 9);
       } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        selectCell((state.selectedCell + 9) % 81);
+        e.preventDefault(); selectCell(((r + 1) % 9) * 9 + c);
       } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        selectCell((state.selectedCell + 72) % 81);
+        e.preventDefault(); selectCell(((r + 8) % 9) * 9 + c);
       }
     });
 

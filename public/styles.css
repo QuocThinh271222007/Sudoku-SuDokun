@@ -392,26 +392,33 @@ html, body {
   z-index: 2;
 }
 
+
 .cell.is-active-assign {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  box-shadow: inset 0 0 0 1.5px var(--cyan);
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  box-shadow: inset 0 0 0 1.5px var(--emerald);
   z-index: 3;
 }
 
-.cell.is-active-unassign {
-  background: var(--amber-soft);
-  color: var(--amber);
-  box-shadow: inset 0 0 0 1.5px var(--amber);
-  z-index: 3;
-}
-
-.cell.is-active-deadend, .cell.is-conflict {
+.cell.is-active-unassign,
+.cell.is-active-deadend,
+.cell.is-conflict {
   background: var(--rose-soft);
   color: var(--rose);
   box-shadow: inset 0 0 0 1.5px var(--rose);
   z-index: 3;
 }
+
+.cell.is-active-unassign,
+.cell.is-active-deadend {
+  animation: cell-flash 0.35s ease;
+}
+
+@keyframes cell-flash {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 
 .cell.is-solved-cell {
   color: var(--emerald);
@@ -760,3 +767,41 @@ html, body {
   justify-content: flex-end;
   gap: 8px;
 }
+/* ===== TV4: vẽ cạnh đồ thị + thanh game ===== */
+.board-wrap { position: relative; width: 100%; max-width: 450px; }
+.board-wrap .sudoku-grid { max-width: none; }
+
+.graph-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.game-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+
+.game-stat {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-right: 12px;
+}
+
+.game-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.btn.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.toggle-chip { white-space: nowrap; }
+.panel-toggles { flex-wrap: wrap; }
