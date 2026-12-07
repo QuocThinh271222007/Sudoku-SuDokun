@@ -543,7 +543,9 @@
     }
     state.currentGrid = board;
     state.solvedComplete = clamped === state.events.length && Boolean(state.stats && state.stats.solved);
-
+        if (state.solvedComplete && state.stats.traceTruncated && state.finalGrid) {
+      state.currentGrid = [...state.finalGrid];
+    }
     const currentEv = clamped > 0 ? state.events[clamped - 1] : null;
     renderBoard(currentEv);
     renderKPIs(clamped);
@@ -776,6 +778,11 @@
       const cur = el.traceLog.querySelector(`.log-row[data-cursor="${state.cursor}"]`);
       if (cur) {
         cur.classList.add('is-current');
+        const box = el.traceLog;                                           // THÊM 5 dòng
+        const top = cur.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+        if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) {
+          box.scrollTop = top - box.clientHeight / 2;
+        }
       }
     }
   }
@@ -791,11 +798,16 @@
     el.timelineSlider.max = String(state.events.length);
     el.timelineSlider.value = String(state.cursor);
     el.timelineCounter.textContent = `${state.cursor} / ${state.events.length}`;
+    el.timelineCounter.title = 'Bước hiện tại / tổng số sự kiện (gán + quay lui + ngõ cụt + hoàn tất)';
     el.btnPlayPause.textContent = state.isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
 
     updateGameHud();
   }
 
+  function resultText(stats, total) {
+    const trunc = stats.traceTruncated ? ' (lịch sử bị cắt ở 50.000 sự kiện)' : '';
+    return `${stats.totalSteps} lần gán màu · ${total} sự kiện (gán, quay lui, ngõ cụt) · ${stats.elapsedMs.toFixed(2)} ms${trunc}`;
+  }
   function startPlayback() {
     if (state.events.length === 0) return;
     if (state.cursor >= state.events.length) {
@@ -812,6 +824,9 @@
         state.playTimer = setTimeout(tick, delay);
       } else {
         stopPlayback();
+        if (state.stats && state.stats.solved) {                 // THÊM 3 dòng
+          setBanner('success', `Phát lại xong: ${resultText(state.stats, state.events.length)}.`);
+        }
       }
     };
     tick();
@@ -835,6 +850,7 @@
       state.conflicts = data.conflicts || [];
       state.events = data.events || [];
       state.stats = data.stats || null;
+      state.finalGrid = data.finalGrid || null;
 
       if (!data.valid) {
         const n = state.conflicts.length;
@@ -852,7 +868,7 @@
 
       const truncNote = data.stats?.traceTruncated ? ' (lịch sử giới hạn ở 50.000 sự kiện)' : '';
       if (data.solved) {
-        setBanner('success', `Đã giải xong trong ${data.stats.totalSteps} bước tô màu (${data.stats.elapsedMs.toFixed(2)} ms)${truncNote}. Đang phát lại…`);
+                setBanner('success', `Đã giải xong: ${resultText(data.stats, state.events.length)}. Đang phát lại…`);
         startPlayback();
       } else {
         setBanner('warn', `Không có lời giải sau ${data.stats.totalSteps} bước (${data.stats.elapsedMs.toFixed(2)} ms).`);
@@ -923,11 +939,24 @@
       state.streamAbort = null;
       el.btnSolve.textContent = 'Giải';
       el.btnSolve.classList.remove('is-stop');
+      if (state.events.length > 0) applyCursor(state.events.length);
       renderTraceLog();
       updatePlaybackControls();
     }
   }
-
+  let streamRenderQueued = false;
+  function scheduleStreamRender() {
+    if (streamRenderQueued) return;
+    streamRenderQueued = true;
+    requestAnimationFrame(() => {
+      streamRenderQueued = false;
+      if (!state.isStreaming) return;
+      renderBoard(state.liveEvent);
+      renderKPIs();
+      renderStepInspector(state.liveEvent);
+      el.timelineCounter.textContent = `${state.cursor} / ${state.events.length}`;
+    });
+  }
   function handleStreamMessage(eventName, payload) {
     if (eventName === 'meta') {
       state.conflicts = payload.conflicts || [];
@@ -936,12 +965,17 @@
       }
     } else if (eventName === 'step') {
       state.events.push(payload);
-      applyCursor(state.events.length);
+      if (payload.type === 'assign') state.currentGrid[payload.vertex] = payload.value;
+      else if (payload.type === 'unassign') state.currentGrid[payload.vertex] = 0;
+      state.cursor = state.events.length;
+      state.liveEvent = payload;
+      scheduleStreamRender();
     } else if (eventName === 'summary') {
       state.stats = payload.stats;
+      state.finalGrid = payload.finalGrid || null;
       applyCursor(state.events.length);
       if (payload.solved) {
-        setBanner('success', `Hoàn tất: Đã giải sau ${payload.stats.totalSteps} bước (${payload.stats.elapsedMs.toFixed(2)} ms).`);
+        setBanner('success', `Hoàn tất: ${resultText(payload.stats, state.events.length)}.`);
       } else if (payload.stats.valid) {
         setBanner('warn', `Hoàn tất: Vô nghiệm sau ${payload.stats.totalSteps} bước.`);
       }
@@ -1052,8 +1086,9 @@
       else startPlayback();
     });
     el.timelineSlider.addEventListener('input', (e) => {
+      const target = Number(e.target.value);   // đọc TRƯỚC
       stopPlayback();
-      applyCursor(Number(e.target.value));
+      applyCursor(target);
     });
 
     // Import Modal
