@@ -6,8 +6,36 @@ const readline = require('readline');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
-const ENGINE_PATH = path.join(__dirname, 'build', 'sudoku_engine');
+const BUILD_DIR = path.join(__dirname, 'build');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const ENGINE_MISSING_MSG = 'C++ engine binary not found. Run `npm run build:engine` (or `make`) first.';
+
+function isExistingFile(filePath) {
+  try {
+    return fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function resolveEnginePath() {
+  const customPath = process.env.ENGINE_PATH || process.env.SUDOKU_ENGINE_PATH;
+  if (customPath) {
+    const resolved = path.resolve(customPath);
+    if (isExistingFile(resolved)) return resolved;
+  }
+
+  const candidates = process.platform === 'win32'
+    ? ['sudoku_engine.exe', 'sudoku_engine']
+    : ['sudoku_engine', 'sudoku_engine.exe'];
+
+  for (const name of candidates) {
+    const candidatePath = path.join(BUILD_DIR, name);
+    if (isExistingFile(candidatePath)) return candidatePath;
+  }
+
+  return null;
+}
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -69,12 +97,13 @@ function parseGridPayload(rawBody) {
 
 function runEngineOnce(mode, grid) {
   return new Promise((resolve, reject) => {
-    if (!fs.existsSync(ENGINE_PATH)) {
-      reject(new Error('C++ engine binary not found. Run `make` first.'));
+    const enginePath = resolveEnginePath();
+    if (!enginePath) {
+      reject(new Error(ENGINE_MISSING_MSG));
       return;
     }
 
-    const child = spawn(ENGINE_PATH, [`--${mode}`], {
+    const child = spawn(enginePath, [`--${mode}`], {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
@@ -101,8 +130,9 @@ function runEngineOnce(mode, grid) {
 }
 
 function handleStreamSolve(req, res, grid) {
-  if (!fs.existsSync(ENGINE_PATH)) {
-    sendJson(res, 500, { error: 'C++ engine binary not found. Run `make` first.' });
+  const enginePath = resolveEnginePath();
+  if (!enginePath) {
+    sendJson(res, 500, { error: ENGINE_MISSING_MSG });
     return;
   }
 
@@ -112,7 +142,7 @@ function handleStreamSolve(req, res, grid) {
     Connection: 'keep-alive',
   });
 
-  const child = spawn(ENGINE_PATH, ['--stream'], {
+  const child = spawn(enginePath, ['--stream'], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
@@ -141,6 +171,13 @@ function handleStreamSolve(req, res, grid) {
 
   let stderr = '';
   child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
+
+  child.on('error', (err) => {
+    if (closed) return;
+    res.write(`event: error\ndata: ${JSON.stringify({ error: err.message || 'Failed to start C++ engine' })}\n\n`);
+    res.write('event: done\ndata: {}\n\n');
+    res.end();
+  });
 
   child.on('close', (code) => {
     if (closed) return;
@@ -185,9 +222,12 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (req.method === 'GET' && pathname === '/api/health') {
+      const enginePath = resolveEnginePath();
       return sendJson(res, 200, {
-        ok: fs.existsSync(ENGINE_PATH),
+        ok: Boolean(enginePath),
         engine: 'SudokuGraph C++ (Backtracking + DSATUR)',
+        platform: process.platform,
+        enginePath: enginePath ? path.relative(__dirname, enginePath) : null,
       });
     }
 

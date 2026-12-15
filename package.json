@@ -4,7 +4,7 @@
   "description": "Sudoku Graph Coloring (DSATUR + Backtracking) Algorithm Visualization Web App",
   "main": "server.js",
   "scripts": {
-    "build:engine": "make",
+    "build:engine": "node scripts/build-engine.js",
     "start": "node server.js"
   },
   "license": "MIT"
