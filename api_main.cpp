@@ -1,4 +1,5 @@
 #include "SudokuGraph.h"
+#include "SudokuGenerator.h"
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -64,17 +65,52 @@ void printStatsJson(std::ostream& os, const SudokuGraph::SolveStats& st) {
 
 int main(int argc, char* argv[]) {
     std::string mode = "solve";
+    std::string difficulty = "medium";
     long long maxEvents = 50000;
+
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--validate") mode = "validate";
         else if (arg == "--solve") mode = "solve";
         else if (arg == "--stream") mode = "stream";
+        else if (arg == "--generate") mode = "generate";
+        else if (arg == "--benchmark") mode = "benchmark";
+        else if (arg.rfind("--difficulty=", 0) == 0) {
+            difficulty = arg.substr(13);
+        }
         else if (arg.rfind("--max-events=", 0) == 0) {
             maxEvents = std::stoll(arg.substr(13));
         }
+    } // <-- Dấu ngoặc nhọn đóng vòng lặp for bị thiếu ở code cũ
+
+    // Đặt --generate và --benchmark TRƯỚC đoạn đọc 81 số từ std::cin
+    if (mode == "generate") {
+        SudokuGenerator gen;
+        auto res = gen.generatePuzzle(difficulty);
+        std::cout << "{\"difficulty\":\"" << res.difficulty << "\""
+                  << ",\"givenCount\":" << res.givenCount
+                  << ",\"emptyCount\":" << res.emptyCount
+                  << ",\"elapsedMs\":" << std::fixed << std::setprecision(3) << res.elapsedMs
+                  << ",\"puzzle\":";
+        printIntArray(std::cout, res.puzzle);
+        std::cout << ",\"solution\":";
+        printIntArray(std::cout, res.solution);
+        std::cout << "}\n";
+        return 0;
     }
 
+    if (mode == "benchmark") {
+        SudokuGenerator gen;
+        auto rows = gen.runBenchmark(20);
+        std::cout << "Test,DSATUR_Steps,DSATUR_Ms,Naive_Steps,Naive_Ms\n";
+        for (const auto& r : rows) {
+            std::cout << r.testId << ',' << r.dsaturSteps << ',' << r.dsaturMs << ','
+                      << r.naiveSteps << ',' << r.naiveMs << '\n';
+        }
+        return 0;
+    }
+
+    // Các chế độ cần nhập 81 số từ stdin (validate, stream, solve)
     std::vector<int> grid(SudokuGraph::CELLS, 0);
     for (int i = 0; i < SudokuGraph::CELLS; ++i) {
         if (!(std::cin >> grid[i])) {

@@ -6,7 +6,7 @@ const readline = require('readline');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
-const ENGINE_PATH = path.join(__dirname, 'build', 'sudoku_engine');
+const ENGINE_PATH = path.join(__dirname, 'build', process.platform === 'win32' ? 'sudoku_engine.exe' : 'sudoku_engine');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const MIME_TYPES = {
