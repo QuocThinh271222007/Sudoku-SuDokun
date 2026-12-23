@@ -1,0 +1,105 @@
+# Sudoku-SuDokun — Giải Sudoku bằng thuật toán tô màu đồ thị
+
+Đồ án môn Lý thuyết đồ thị: giải Sudoku 9×9 bằng cách đưa về bài toán **tô màu đồ thị**, dùng **quay lui (backtracking)** kết hợp heuristic **DSATUR**. Lõi thuật toán viết bằng C++17; kèm một web app (Node.js) để trực quan hóa quá trình tô màu từng bước.
+
+## Ý tưởng
+
+| Sudoku | Đồ thị |
+| :--- | :--- |
+| 81 ô | 81 đỉnh, đỉnh `id = hàng * 9 + cột` |
+| Hai ô cùng hàng / cùng cột / cùng khối 3×3 | Hai đỉnh kề nhau (mỗi đỉnh bậc 20, tổng 810 cạnh) |
+| Chữ số 1..9 | 9 màu |
+| Ô cho sẵn | Đỉnh được tô màu trước |
+| Lời giải | Một cách tô 9 màu hợp lệ: hai đỉnh kề không cùng màu |
+
+**Thuật toán** (`SudokuGraph::backtrack`):
+
+1. Kiểm tra các ô cho sẵn không mâu thuẫn (không có hai đỉnh kề cùng màu).
+2. Chọn đỉnh chưa tô có **độ bão hòa lớn nhất**, tức là còn ít màu khả dụng nhất (DSATUR).
+3. Lần lượt thử từng màu khả dụng cho đỉnh đó rồi đệ quy.
+4. Nếu gặp đỉnh không còn màu nào thì **quay lui**: xóa màu vừa tô và thử màu tiếp theo.
+5. Dừng khi cả 81 đỉnh đã được tô.
+
+Mỗi đỉnh lưu `used[v][c]` = số láng giềng đang mang màu `c`, nên tô và xóa màu chỉ tốn O(20), còn lấy tập màu khả dụng tốn O(9).
+
+## Cấu trúc thư mục
+
+```
+Graph.h / Graph.cpp              Đồ thị vô hướng (danh sách kề + ma trận kề)
+SudokuGraph.h / SudokuGraph.cpp  Dựng đồ thị Sudoku, DSATUR + quay lui, ghi vết từng bước
+main.cpp                         Chương trình dòng lệnh: đọc 81 số, in lời giải
+api_main.cpp                     Engine cho web server (--validate, --solve, --stream)
+server.js                        HTTP server Node.js, gọi engine C++ và stream kết quả (SSE)
+public/                          Giao diện web (HTML/CSS/JS thuần)
+scripts/build-engine.js          Script build engine không cần make
+Makefile                         Build bằng make
+docs/                            Báo cáo kỹ thuật chi tiết
+```
+
+## Yêu cầu
+
+- Trình biên dịch C++17: `g++` (MinGW-w64 trên Windows) hoặc `clang++`
+- Node.js (chỉ cần cho web demo)
+
+## Cách chạy
+
+### 1. Build
+
+```bash
+npm run build:engine
+# hoặc: make
+```
+
+Lệnh tạo ra `sudoku[.exe]` (bản dòng lệnh) và `build/sudoku_engine[.exe]` (engine cho web).
+
+Hoặc biên dịch tay bản dòng lệnh:
+
+```bash
+g++ -std=c++17 -O2 Graph.cpp SudokuGraph.cpp main.cpp -o sudoku
+```
+
+### 2. Chạy bản dòng lệnh
+
+Nhập 81 số theo thứ tự từng hàng, `0` là ô trống:
+
+```bash
+echo "5 3 0 0 7 0 0 0 0 6 0 0 1 9 5 0 0 0 0 9 8 0 0 0 0 6 0 8 0 0 0 6 0 0 0 3 4 0 0 8 0 3 0 0 1 7 0 0 0 2 0 0 0 6 0 6 0 0 0 0 2 8 0 0 0 0 4 1 9 0 0 5 0 0 0 0 8 0 0 7 9" | ./sudoku
+```
+
+Kết quả:
+
+```
+5 3 4 6 7 8 9 1 2
+6 7 2 1 9 5 3 4 8
+1 9 8 3 4 2 5 6 7
+8 5 9 7 6 1 4 2 3
+4 2 6 8 5 3 7 9 1
+7 1 3 9 2 4 8 5 6
+9 6 1 5 3 7 2 8 4
+2 8 7 4 1 9 6 3 5
+3 4 5 2 8 6 1 7 9
+So buoc to mau: 51
+```
+
+### 3. Chạy web demo
+
+```bash
+npm start
+```
+
+Mở http://127.0.0.1:3000 để xem quá trình tô màu từng bước. Có thể đổi cổng bằng biến môi trường `PORT`.
+
+API:
+
+| Phương thức | Đường dẫn | Mô tả |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Kiểm tra engine đã sẵn sàng |
+| `POST` | `/api/validate` | Kiểm tra đề có mâu thuẫn không |
+| `POST` | `/api/solve` | Giải và trả về kết quả + thống kê |
+| `POST` | `/api/solve/stream` | Giải và stream từng bước tô màu (SSE) |
+
+Body của các lệnh `POST`: `{ "grid": [81 số, 0 = ô trống] }`.
+
+## Tài liệu
+
+Báo cáo kỹ thuật đầy đủ: [`docs/PROJECT_TECHNICAL_REPORT.md`](docs/PROJECT_TECHNICAL_REPORT.md).
