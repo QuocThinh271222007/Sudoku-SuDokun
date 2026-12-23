@@ -2,6 +2,8 @@
 
 Đồ án môn Lý thuyết đồ thị: giải Sudoku 9×9 bằng cách đưa về bài toán **tô màu đồ thị**, dùng **quay lui (backtracking)** kết hợp heuristic **DSATUR**. Lõi thuật toán viết bằng C++17; kèm một web app (Node.js) để trực quan hóa quá trình tô màu từng bước.
 
+![Giao diện web đang phát lại quá trình tô màu DSATUR](docs/images/demo-solving.png)
+
 ## Ý tưởng
 
 | Sudoku | Đồ thị |
@@ -88,6 +90,14 @@ npm start
 ```
 
 Mở http://127.0.0.1:3000 để xem quá trình tô màu từng bước. Có thể đổi cổng bằng biến môi trường `PORT`.
+
+**Đang giải (bước 25/52):** ô đang tô được tô sáng, các đường nối tới đỉnh kề cùng hàng, cột và khối 3×3. Khung bên phải hiện độ bão hòa DSATUR, tập màu khả dụng và nhật ký từng sự kiện.
+
+![Đang giải: bước 25 trên 52](docs/images/demo-solving.png)
+
+**Đã giải xong:** cả 81 đỉnh được tô màu hợp lệ sau 51 bước, không phải quay lui lần nào.
+
+![Đã giải xong](docs/images/demo-solved.png)
 
 API:
 
