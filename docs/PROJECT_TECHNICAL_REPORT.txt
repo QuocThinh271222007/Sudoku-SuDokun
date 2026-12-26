@@ -1,78 +1,101 @@
 ================================================================================
-DAC TA KY THUAT CHI TIET DU AN: SUDOKU-SUDOKUN
+TAI LIEU DAC TA KY THUAT TOAN DIEN: SUDOKU-SUDOKUN
 ================================================================================
 
-Ten goi (package.json): sudoku-graph-visualizer (v1.0.0, License: MIT)
-Kien truc             : Hybrid Multi-Process
-                        (Frontend SPA + Node.js HTTP/SSE Gateway + C++17 Engine)
-Nen tang ho tro       : Windows (win32), Linux, macOS (darwin)
-Thuat toan loi        : Graph Coloring + Backtracking + Heuristic DSATUR (MRV)
+Ten goi (package.json) : sudoku-graph-visualizer (v1.0.0, License: MIT)
+Kien truc               : Hybrid Multi-Process
+                          (Frontend SPA + Node.js Gateway + C++17 Core Engine)
+Nen tang ho tro         : Windows (win32), Linux, macOS (darwin)
+Thuat toan loi          : Graph Coloring + Backtracking + Heuristic DSATUR (MRV)
 
 ================================================================================
-1. DANH MUC TEP NGUON TOAN DU AN
+MUC LUC
 ================================================================================
-- Graph.h, Graph.cpp
-  [C++17 | Core Engine] Lop Graph: do thi vo huong voi adj (danh sach ke) va
-  mat (ma tran ke kiem tra canh O(1)).
-- SudokuGraph.h, SudokuGraph.cpp
-  [C++17 | Core Engine] Lop SudokuGraph, SolveEvent, SolveStats: mo hinh hoa
-  81 dinh / 810 canh; DSATUR + Backtracking + Bitmask + Trace.
-- api_main.cpp
-  [C++17 | Engine CLI/IPC] Tao binary build/sudoku_engine[.exe]; ho tro
-  --validate, --solve, --stream, --max-events=N; xuat JSON / NDJSON.
-- main.cpp
-  [C++17 | Standalone CLI] Tao binary sudoku[.exe]; doc 81 so tu stdin,
-  in ma tran 9x9 ket qua va stepCount.
-- server.js
-  [Node.js | Backend Gateway] HTTP Server, Static Server, resolveEnginePath(),
-  child_process.spawn IPC, SSE Streamer.
-- scripts/build-engine.js
-  [Node.js | Build System] Bien dich C++ da nen tang khong phu thuoc make
-  (findCompiler, compileTarget, gan .exe tren win32).
-- Makefile
-  [GNU Make | Build System] Kiem tra OS=Windows_NT de gan EXE=.exe,
-  target build/sudoku_engine$(EXE) va sudoku$(EXE).
-- package.json
-  [JSON | Manifest] Scripts: build:engine (node scripts/build-engine.js),
-  start (node server.js).
-- .gitignore
-  [Text | VCS] Loai tru build/, sudoku, sudoku.exe, node_modules/.
-- public/index.html, public/app.js, public/styles.css
-  [HTML5/JS/CSS3 | Frontend SPA] Luoi 9x9, SVG Graph Overlay, Canvas Depth
-  Chart, Playback Deck, SSE Client, Game Mode (Undo/Notes/Hint/Timer).
+1. Cau truc thu muc & Danh muc ma nguon
+2. Mo hinh toan hoc & Thuat toan loi
+3. So do kien truc & Luong xu ly (ASCII)
+4. Dac ta chi tiet Backend - Tang 1: C++17 Core Engine
+5. Dac ta chi tiet Backend - Tang 2: Node.js HTTP/SSE Gateway (server.js)
+6. Dac ta chi tiet Backend - Tang 3: He thong Build da nen tang
+7. Dac ta chi tiet Frontend SPA (public/)
+8. Xu ly bien, Bao mat & Hieu nang
+9. Huong dan van hanh, Bien moi truong & Khac phuc su co
 
 ================================================================================
-2. SO DO KIEN TRUC & LUONG VAN HANH (ASCII DIAGRAMS)
+1. CAU TRUC THU MUC & DANH MUC MA NGUON
+================================================================================
+Sudoku-SuDokun/
+  Graph.h / Graph.cpp          : Lop Graph (do thi vo huong: adj + mat)
+  SudokuGraph.h / .cpp         : Lop SudokuGraph, SolveEvent, SolveStats
+  api_main.cpp                 : Entrypoint C++ cho IPC (--validate/--solve/--stream)
+  main.cpp                     : Entrypoint C++ cho CLI doc lap (81 so tu stdin)
+  server.js                    : Node.js HTTP/SSE Gateway, Static Server, Resolver
+  package.json                 : Scripts: build:engine, start
+  Makefile                     : GNU Make da nen tang (OS=Windows_NT aware)
+  .gitignore                   : build/, sudoku, sudoku.exe, node_modules/
+  scripts/build-engine.js      : Script bien dich C++ thuan Node.js
+  build/sudoku_engine[.exe]    : Binary C++ cho server.js
+  sudoku[.exe]                 : Binary CLI doc lap
+  public/index.html            : Giao dien HTML5 SPA
+  public/app.js                : Logic Frontend SPA (1120 dong)
+  public/styles.css            : Dinh dang CSS3 Light/Dark (807 dong)
+
+================================================================================
+2. MO HINH TOAN HOC & THUAT TOAN LOI
+================================================================================
+2.1. Quy dan Sudoku 9x9 ve Bai toan To mau do thi (9-Coloring)
+- Tap dinh V: |V| = 81 dinh, chi so v in [0..80].
+  * Tu (r, c) voi r, c in [0..8]: v = r * 9 + c.
+  * Tu v: r = floor(v / 9), c = v % 9, box = floor(r/3)*3 + floor(c/3).
+- Tap canh E: (u, v) in E <=> cung hang OR cung cot OR cung khoi 3x3.
+  * Bac moi dinh co dinh deg(v) = 8 + 8 + 4 = 20 (do thi chinh quy bac 20).
+  * Tong so canh |E| = (81 * 20) / 2 = 810 canh.
+- Tap mau C = {1..9} (0 = chua to mau).
+- Rang buoc: voi moi (u, v) in E, color[u] != 0 && color[v] != 0 => color[u] != color[v].
+
+2.2. Quay lui + Heuristic DSATUR (Degree of Saturation / MRV)
+- Do bao hoa saturation(v): so mau phan biet da dung o 20 dinh ke cua v.
+- pickVertex(): chon dinh chua to co popcount(availableMask(v)) nho nhat.
+  * Ngat som (break) khi gap dinh co cnt <= 1 (0 = ngo cut, 1 = bat buoc dien).
+- Do phuc tap:
+  * hasEdge(u, v)              : O(1) qua ma tran ke mat.
+  * assign(v,c) / unassign(v)  : O(deg(v)) = O(20) = O(1) qua mang used[u][c].
+  * availableMask(v)           : O(9) = O(1).
+  * pickVertex()               : O(81) = O(1) hang so kich thuoc bang.
+
+================================================================================
+3. SO DO KIEN TRUC & LUONG XU LY (ASCII)
 ================================================================================
 
-2.1. Kien truc tong the 4 lop (System Architecture)
+3.1. Kien truc tong the 4 lop
 
   +-------------------------------------------------------------------------+
   | Frontend SPA (public/index.html, app.js, styles.css)                    |
-  |  [UI Components]   9x9 Grid, SVG Graph Overlay, Canvas Depth Chart, KPI |
-  |  [State Machine]   gameMode | replay | stream, undoStack, notes, cursor |
-  |  [Network Client]  fetch JSON & ReadableStream SSE Parser (AbortCtrl)   |
+  |  [UI]      9x9 Grid, SVG Graph Overlay, Depth Chart, KPI, Log, Modal    |
+  |  [State]   gameMode | editorMode | replay | stream, undoStack, notes    |
+  |  [Network] fetch JSON & ReadableStream SSE Parser (AbortController)     |
   +-------------------------------------------------------------------------+
                                       ^
                                       | HTTP (JSON / Static) & SSE Stream
                                       v
   +-------------------------------------------------------------------------+
   | Backend Layer 1: Node.js HTTP/SSE Gateway (server.js)                   |
-  |  [HTTP Router]     /api/health, /api/validate, /api/solve, /solve/stream|
-  |  [Static Server]   serveStatic() + Path Traversal Guard (PUBLIC_DIR)    |
-  |  [Request Guard]   readRequestBody <= 64KB, parseGridPayload (81 ints)  |
-  |  [Binary Resolver] resolveEnginePath() + isExistingFile()               |
-  |  [Process Manager] child_process.spawn + stdin/stdout/stderr + SIGTERM  |
-  |  [SSE Transform]   readline (crlfDelay: Infinity) -> text/event-stream  |
+  |  [Router]   /api/health, /api/validate, /api/solve, /api/solve/stream   |
+  |  [Static]   serveStatic() + Path Traversal Guard (PUBLIC_DIR)           |
+  |  [Guard]    readRequestBody <= 64KB, parseGridPayload (81 ints 0..9)    |
+  |  [Resolver] resolveEnginePath() + isExistingFile()                      |
+  |  [IPC]      child_process.spawn + stdin/stdout/stderr + SIGTERM         |
+  |  [SSE]      readline (crlfDelay: Infinity) -> text/event-stream         |
   +-------------------------------------------------------------------------+
             |                                                ^
             | stdin: 81 integers                             | stdout: JSON /
             v                                                | NDJSON + flush
   +-------------------------------------------------------------------------+
-  | Backend Layer 3: C++17 Compute Engine (build/sudoku_engine[.exe])       |
-  |  [api_main.cpp]    --validate | --solve | --stream | --max-events=N     |
-  |  [SudokuGraph]     DSATUR (pickVertex) + Backtracking + Bitmask + Trace |
-  |  [Graph]           Adjacency List (adj) + Adjacency Matrix (mat)        |
+  | Backend Layer 3: C++17 Core Engine                                      |
+  |  [api_main.cpp] -> build/sudoku_engine[.exe]                            |
+  |  [main.cpp]     -> sudoku[.exe] (Standalone CLI)                        |
+  |  [SudokuGraph]  -> DSATUR + Backtracking + Bitmask + Trace              |
+  |  [Graph]        -> Adjacency List (adj) + Adjacency Matrix (mat)        |
   +-------------------------------------------------------------------------+
                                       ^
                                       | Bien dich (Build)
@@ -82,15 +105,13 @@ Thuat toan loi        : Graph Coloring + Backtracking + Heuristic DSATUR (MRV)
   |  - Makefile                (OS=Windows_NT -> EXE=.exe)                  |
   +-------------------------------------------------------------------------+
 
-  [Standalone CLI]: sudoku[.exe] (main.cpp -> SudokuGraph -> Graph)
 
+3.2. Flowchart phan giai Binary da nen tang (resolveEnginePath)
 
-2.2. Flowchart phan giai Binary C++ da nen tang (resolveEnginePath)
-
-  [Goi resolveEnginePath()]
+  [resolveEnginePath()]
           |
           v
-  <Co process.env.ENGINE_PATH hoac SUDOKU_ENGINE_PATH?>
+  <Co ENV: ENGINE_PATH hoac SUDOKU_ENGINE_PATH?>
      |-- Co --> resolved = path.resolve(customPath)
      |            --> <isExistingFile(resolved)?>
      |                   |-- True  --> [Tra ve resolved]
@@ -101,10 +122,8 @@ Thuat toan loi        : Graph Coloring + Backtracking + Heuristic DSATUR (MRV)
                       |                        |
                [win32]|                        |[linux/darwin/POSIX]
                       v                        v
-        candidates = [                 candidates = [
-          'sudoku_engine.exe',           'sudoku_engine',
-          'sudoku_engine'                'sudoku_engine.exe'
-        ]                              ]
+        ['sudoku_engine.exe',          ['sudoku_engine',
+         'sudoku_engine']               'sudoku_engine.exe']
                       |                        |
                       +-----------+------------+
                                   |
@@ -114,199 +133,140 @@ Thuat toan loi        : Graph Coloring + Backtracking + Heuristic DSATUR (MRV)
                                   v
                        <isExistingFile(candidatePath)?>
                           |-- True  --> [Tra ve candidatePath]
-                          |-- False --> [Thu phan tu ke / null]
-                                        (null -> HTTP 500 ENGINE_MISSING_MSG)
+                          |-- False --> [Thu ke / null -> ENGINE_MISSING_MSG]
 
 
-2.3. Sequence Diagram: Batch (/api/validate, /api/solve)
+3.3. Sequence Diagram: Streaming SSE (/api/solve/stream)
 
-  Frontend (app.js)           Node.js Gateway (server.js)        C++ Engine
-         |                                |                           |
-         |-- POST /api/solve ------------>|                           |
-         |   { grid: [81 ints] }          |-- readRequestBody(<=64KB) |
-         |                                |-- parseGridPayload()      |
-         |                                |-- resolveEnginePath()     |
-         |                                |-- spawn(engine,['--solve'])
-         |                                |-- stdin.write(81 ints) -->|
-         |                                |-- stdin.end() ----------->|
-         |                                |                           |-- solveWithTrace()
-         |                                |<-- stdout (1 JSON) -------|
-         |                                |<-- close (code 0) --------|
-         |<-- HTTP 200 JSON --------------|                           |
-
-
-2.4. Sequence Diagram: Streaming SSE (/api/solve/stream)
-
-  Frontend (app.js)           Node.js Gateway (server.js)        C++ Engine (--stream)
-         |                                |                                |
-         |-- POST /api/solve/stream ----->|                                |
-         |   (AbortController)            |-- Validate + resolveEnginePath |
-         |<-- HTTP 200 text/event-stream -|-- spawn(engine, ['--stream'])  |
-         |                                |-- stdin.write(81 ints)+end() ->|
-         |                                |<-- {"kind":"meta",...}\n ------| (flush)
-         |<-- event: meta ----------------|                                |
-         |                                |                                |
-         |                                |  [Loop: maxEvents = 50000]     |
-         |                                |<-- {"kind":"event",...}\n -----| (flush)
-         |<-- event: step ----------------|                                |
-         |                                |                                |
-         |                                |<-- {"kind":"summary",...}\n ---| (flush)
-         |<-- event: summary -------------|                                |
-         |                                |                                |
-         |  [Abort] --(req 'close')------>|-- child.kill('SIGTERM') ------>|
-         |  [Child error event]           |<-- error (ENOENT/EACCES) ------|
-         |<-- event: error + done --------|                                |
-         |  [Normal exit]                 |<-- close (code) ---------------|
-         |<-- event: done ----------------|  (neu code!=0 -> event: error) |
-
-
-2.5. State Machine cua Frontend (public/app.js)
-
-  [*] --> GameMode : Khoi tao / newGame() / loadGrid(grid, true)
-  GameMode --> GameMode : Nhap so / Note / Undo / Hint / Timer
-  GameMode --> ReplayMode : Bam "Giai" (mode='replay') -> snapshotPlayerBoard()
-  GameMode --> StreamingMode : Bam "Giai" (mode='stream') -> snapshotPlayerBoard()
-  StreamingMode --> ReplayMode : Nhan SSE 'done' -> solvedComplete=true
-  StreamingMode --> GameMode : Huy stream / exitReplay()
-  ReplayMode --> ReplayMode : Play/Pause, Next, Prev, Slider, Speed
-  ReplayMode --> GameMode : Bam "Ve van choi" -> exitReplay() (khoi phuc snapshot)
+  app.js                      server.js                    sudoku_engine --stream
+    |                             |                                |
+    |-- POST /api/solve/stream -->|                                |
+    |   (AbortController)         |-- Validate + resolveEnginePath |
+    |<-- HTTP 200 text/event-stream -- spawn(engine, ['--stream']) |
+    |                             |-- stdin.write(81 ints)+end() ->|
+    |                             |<-- {"kind":"meta",...}\n ------| (flush)
+    |<-- event: meta -------------|                                |
+    |                             |<-- {"kind":"event",...}\n -----| (loop)
+    |<-- event: step -------------|                                |
+    |                             |<-- {"kind":"summary",...}\n ---| (flush)
+    |<-- event: summary ----------|                                |
+    |                             |                                |
+    | [Abort] --(req 'close')---->|-- child.kill('SIGTERM') ------>|
+    | [Child error]               |<-- error event ----------------|
+    |<-- event: error + done -----|                                |
+    | [Exit]                      |<-- close (code) ---------------|
+    |<-- event: done -------------| (neu code!=0 -> event: error)  |
 
 ================================================================================
-3. DAC TA CHI TIET BACKEND - TANG 1: NODE.JS GATEWAY (server.js)
+4. DAC TA CHI TIET BACKEND - TANG 1: C++17 CORE ENGINE
 ================================================================================
 
-3.1. Hang so & Cau hinh
-- PORT = Number(process.env.PORT || 3000)
-- HOST = process.env.HOST || '127.0.0.1'
-- BUILD_DIR = path.join(__dirname, 'build')
-- PUBLIC_DIR = path.join(__dirname, 'public')
-- ENGINE_MISSING_MSG = 'C++ engine binary not found. Run `npm run build:engine` (or `make`) first.'
-- MIME_TYPES: .html, .css, .js, .json (utf-8), .svg, .png, .ico; mac dinh application/octet-stream.
-
-3.2. Cac ham loi & Co che an toan
-1) isExistingFile(filePath):
-   fs.statSync(filePath).isFile() trong try/catch; tra false neu loi/thu muc.
-2) resolveEnginePath():
-   Uu tien ENGINE_PATH / SUDOKU_ENGINE_PATH -> path.resolve(). Neu khong co,
-   duyet ung vien trong BUILD_DIR theo process.platform === 'win32'.
-   Goi dong theo tung request, khong can restart server sau khi build lai.
-3) readRequestBody(req, maxBytes = 65536):
-   Gioi han payload 64 KB; vuot nguong -> reject Error + req.destroy().
-4) parseGridPayload(rawBody):
-   JSON.parse + kiem tra Array.isArray(grid), length === 81, moi phan tu
-   la Number.isInteger(val) && val >= 0 && val <= 9.
-5) runEngineOnce(mode, grid):
-   spawn(enginePath, ['--' + mode], { stdio: ['pipe', 'pipe', 'pipe'] }).
-   Ghi grid.join(' ') + '\n' vao stdin, end(). Close code === 0 -> JSON.parse.
-6) handleStreamSolve(req, res, grid):
-   Headers SSE (text/event-stream, no-cache, no-transform, keep-alive).
-   readline.createInterface({ input: child.stdout, crlfDelay: Infinity }).
-   Anh xa kind: 'meta' -> event: meta; 'event' -> event: step;
-   'summary' -> event: summary.
-   Bat req.on('close') -> child.kill('SIGTERM'); bat child.on('error') ->
-   gui event: error + event: done + res.end().
-7) serveStatic(req, res, pathname):
-   resolved = path.resolve(PUBLIC_DIR, relPath). Neu !resolved.startsWith(PUBLIC_DIR)
-   -> HTTP 403 Forbidden (chan Path Traversal).
-
-3.3. Dac ta Contract cac HTTP Endpoints
-- GET /api/health
-  -> 200 JSON: { ok: boolean, engine: string, platform: string, enginePath: string|null }
-- POST /api/validate  (Body: { grid: number[81] })
-  -> 200 JSON: { valid, conflicts, candidateMasks, givenCount, emptyCount, vertices: 81, edges: 810 }
-- POST /api/solve     (Body: { grid: number[81] })
-  -> 200 JSON: { valid, conflicts, solved, initialGrid, finalGrid, stats, events }
-- POST /api/solve/stream (Body: { grid: number[81] })
-  -> 200 SSE: event: meta | step | summary | error | done
-- GET /*
-  -> Static files trong public/ (403 neu Path Traversal, 404 neu ENOENT).
-
-================================================================================
-4. DAC TA CHI TIET BACKEND - TANG 2: HE THONG BUILD DA NEN TANG
-================================================================================
-
-4.1. scripts/build-engine.js (npm run build:engine)
-- Chi dung Node.js built-ins (fs, path, child_process).
-- CXX_FLAGS = ['-std=c++17', '-O2', '-Wall', '-Wextra'].
-- EXE_EXT = process.platform === 'win32' ? '.exe' : ''.
-- findCompiler(): Uu tien process.env.CXX, sau do thu ['g++', 'clang++', 'c++']
-  bang spawnSync(cmd, ['--version'], { stdio: 'ignore' }).
-- compileTarget(): Tao build/ (fs.mkdirSync(..., { recursive: true })), bien dich:
-  1) api_main.cpp + SudokuGraph.cpp + Graph.cpp -> build/sudoku_engine[.exe]
-  2) main.cpp + SudokuGraph.cpp + Graph.cpp     -> sudoku[.exe]
-
-4.2. Makefile
-- ifeq ($(OS),Windows_NT):
-  EXE := .exe
-  MKDIR_BUILD := if not exist build mkdir build
-  CLEAN_CMD := if exist build rmdir /s /q build & if exist sudoku.exe del /q sudoku.exe & if exist sudoku del /q sudoku
-- Else (POSIX):
-  EXE :=
-  MKDIR_BUILD := mkdir -p build
-  CLEAN_CMD := rm -rf build sudoku sudoku.exe
-- Targets: all, build/sudoku_engine$(EXE), sudoku$(EXE), clean.
-
-================================================================================
-5. DAC TA CHI TIET BACKEND - TANG 3: C++17 CORE ENGINE
-================================================================================
-
-5.1. Lop Graph (Graph.h, Graph.cpp)
+4.1. Lop Graph (Graph.h, Graph.cpp)
 - int n;
 - std::vector<std::vector<int>> adj;   // danh sach ke
-- std::vector<std::vector<bool>> mat;  // ma tran ke n x n, hasEdge O(1)
-- addEdge(u, v): bo qua neu u == v || mat[u][v]; cap nhat doi xung O(1).
+- std::vector<std::vector<bool>> mat;  // ma tran ke n x n
+- Graph(n), addEdge(u,v) [O(1)], hasEdge(u,v) [O(1)], size(), neighbors(u).
 
-5.2. Lop SudokuGraph (SudokuGraph.h, SudokuGraph.cpp)
+4.2. Lop SudokuGraph (SudokuGraph.h, SudokuGraph.cpp)
 - Hang so: N = 9, BOX = 3, CELLS = 81.
-- Du lieu: Graph g (81 dinh, 810 canh, deg = 20); color[81];
-  used[81][10] (dem so lang gieng cua v dang mang mau c = 1..9);
-  long long stepCount.
+- Du lieu: Graph g (81 dinh, 810 canh); color[81]; used[81][10]; stepCount.
 - Struct SolveEvent:
-  { seq, type ("assign"|"deadend"|"unassign"|"solved"), vertex (0..80 or -1),
-    value (1..9 or 0), prevValue, candidateMask, candidateCount, depth, stepCount }
+  { seq (long long), type ("assign"|"deadend"|"unassign"|"solved"),
+    vertex (0..80 or -1), value (1..9 or 0), prevValue, candidateMask,
+    candidateCount, depth, stepCount }
 - Struct SolveStats:
   { valid, solved, totalSteps, assignCount, unassignCount, deadEndCount,
     totalEvents, traceTruncated, maxDepth, givenCount, emptyCount,
-    vertices (81), edges (810), elapsedMs (std::chrono::steady_clock) }
-- Thuat toan:
-  * buildGraph(): noi (u, v) neu sameRow || sameCol || sameBox.
-  * assign(v, c) / unassign(v): cap nhat color[v] va used[u][c] cho 20 dinh ke O(1).
-  * availableMask(v): bitmask 10-bit (bit 1..9 bat khi used[v][c] == 0).
-  * pickVertex() (DSATUR / MRV): chon dinh color[v]==0 co popcount(availableMask(v))
-    nho nhat (Brian Kernighan x &= x - 1); ngat som khi cnt <= 1.
-  * backtrackWithTrace(depth, onEvent, stats, maxEvents = 50000):
-    Thu mau c = 1..9 trong mask; ghi nhan assign/deadend/unassign/solved;
-    khi totalEvents > maxEvents bat traceTruncated = true nhung van giai tiep.
+    vertices (81), edges (810), elapsedMs (double, steady_clock) }
+- Phuong thuc:
+  * buildGraph(), assign(v,c), unassign(v), availableMask(v), isValid(),
+    conflictingVertices(), edgeCount(), pickVertex(), solve(), backtrack(),
+    solveWithTrace(onEvent, stats, maxEvents=50000), backtrackWithTrace(...).
 
-5.3. Entrypoint api_main.cpp & main.cpp
+4.3. Entrypoint api_main.cpp & main.cpp
 - api_main.cpp:
-  * Flags: --validate, --solve (mac dinh), --stream, --max-events=N.
-  * Doc 81 so (0..9) tu std::cin; loi ghi JSON ra std::cerr va return 1.
-  * Che do --stream goi std::flush sau moi dong NDJSON.
+  * Flags: --validate, --solve (mac dinh), --stream, --max-events=N (50000).
+  * Stdin: 81 so nguyen 0..9. Loi -> ghi JSON {"error":...} ra stderr, exit 1.
+  * Stdout: JSON (validate/solve) hoac NDJSON + std::flush (stream).
 - main.cpp:
-  * Doc 81 so tu std::cin, goi sudoku.solve(), in ma tran 9x9 + So buoc to mau.
+  * Stdin: 81 so. Stdout: ma tran 9x9 + "So buoc to mau: <steps>" hoac
+    "Khong co loi giai".
 
 ================================================================================
-6. DAC TA CHI TIET FRONTEND SPA (public/)
+5. DAC TA CHI TIET BACKEND - TANG 2: NODE.JS GATEWAY (server.js)
 ================================================================================
+- Cau hinh: PORT (3000), HOST ('127.0.0.1'), BUILD_DIR, PUBLIC_DIR.
+- Ham loi:
+  * sendJson(res, statusCode, payload)
+  * isExistingFile(filePath): fs.statSync(filePath).isFile() trong try/catch.
+  * resolveEnginePath(): ENV (ENGINE_PATH / SUDOKU_ENGINE_PATH) -> BUILD_DIR
+    theo process.platform === 'win32'. Goi dong moi request.
+  * readRequestBody(req, 65536): chan vuot 64 KB bang req.destroy().
+  * parseGridPayload(rawBody): mang 81 so nguyen 0..9.
+  * runEngineOnce(mode, grid): spawn --validate / --solve, parse stdout JSON.
+  * handleStreamSolve(req, res, grid): SSE voi readline (crlfDelay: Infinity),
+    req.on('close') -> SIGTERM, child.on('error') -> event: error + done.
+  * serveStatic(req, res, pathname): chan Path Traversal (!startsWith(PUBLIC_DIR) -> 403).
+- Endpoints:
+  * GET  /api/health       -> 200 { ok, engine, platform, enginePath }
+  * POST /api/validate     -> 200 / 400 / 500
+  * POST /api/solve        -> 200 / 400 / 500
+  * POST /api/solve/stream -> 200 SSE / 400 / 500
+  * GET  /*                -> Static files (403 / 404 / 500)
+  * Other methods          -> 405 Method Not Allowed
 
-6.1. Cau truc state (public/app.js)
-- Bang: initialGrid[81], currentGrid[81], candidateMasks[81], conflicts[], selectedCell.
-- Dieu khien giai: mode ('replay'|'stream'), events[], stats, cursor, isPlaying,
-  isStreaming, playTimer, streamAbort (AbortController), solvedComplete.
-- Hien thi: showCandidates (false), showPeers (true), showGraph (true).
-- Game Mode: gameMode, solution[81], notes (81 Set), noteMode, undoStack[],
-  errors, playerSnapshot, elapsedMs, timerStartedAt, timerId.
+================================================================================
+6. DAC TA CHI TIET BACKEND - TANG 3: HE THONG BUILD DA NEN TANG
+================================================================================
+- scripts/build-engine.js (npm run build:engine):
+  * Thuan Node.js (fs, path, child_process).
+  * CXX_FLAGS = ['-std=c++17', '-O2', '-Wall', '-Wextra'].
+  * EXE_EXT = process.platform === 'win32' ? '.exe' : ''.
+  * findCompiler(): process.env.CXX -> ['g++', 'clang++', 'c++'].
+  * Bien dich build/sudoku_engine[.exe] va sudoku[.exe].
+- Makefile:
+  * ifeq ($(OS),Windows_NT) -> EXE=.exe, lenh mkdir/rmdir/del cho cmd.exe.
+  * Else -> EXE=, mkdir -p, rm -rf.
 
-6.2. Phan he chuc nang chinh
-- Truc quan hoa: initGridDOM(), drawEdges(v) tren svg#graphOverlay,
-  computeCandidateMask(), popcount(), renderBoard().
-- Replay & Streaming: runReplaySolve(), runStreamSolve() (fetch ReadableStream +
-  TextDecoder + requestAnimationFrame qua scheduleStreamRender()),
-  handleStreamMessage(), applyCursor(targetCursor), startPlayback().
-- Phan tich & Bieu do: renderKPIs(), renderStepInspector(),
-  renderDepthChart() (<canvas>), renderTraceLog(), createLogRow().
-- Che do choi: newGame(), pickPuzzle(level), placeDigit(), undo(), useHint()
-  (tim o it ung vien nhat + goi /api/solve neu chua co solution),
-  snapshotPlayerBoard(), exitReplay(), startTimer()/stopTimer()/tickTimer().
+================================================================================
+7. DAC TA CHI TIET FRONTEND SPA (public/)
+================================================================================
+- 5 PRESETS: easy (30), medium (26), hard (22), minimal17 (17), invalid.
+- pickPuzzle(level): hoan vi ngau nhien Fisher-Yates tren 9 chu so 1..9.
+- drawEdges(v): ve 20 canh SVG tu tam dinh v toi NEIGHBORS[v] (do neu trung mau).
+- Playback speeds: 500ms (0.25x), 180ms (0.5x), 70ms (1x), 25ms (3x),
+  8ms (10x), 1ms (Toi da).
+- SSE Client: fetch + ReadableStream + TextDecoder + requestAnimationFrame
+  (scheduleStreamRender) tranh layout thrashing.
+- Game Mode: gameTimer (tick 250ms), gameErrors, noteMode (81 Set), undoStack,
+  useHint() (tim o it ung vien nhat + lay nghiem tu /api/solve),
+  snapshotPlayerBoard() / exitReplay().
+- Phim tat: 1..9, 0/Backspace/Delete, Arrow keys (mod 9), Ctrl/Cmd+Z (Undo).
+- Theme: data-theme="light" | "dark" qua CSS Custom Properties.
+
+================================================================================
+8. XU LY BIEN, BAO MAT & HIEU NANG
+================================================================================
+- DoS Payload: gioi han 64 KB (readRequestBody).
+- Input Validation: 81 so nguyen 0..9 o ca Node.js va C++.
+- Path Traversal: path.resolve + startsWith(PUBLIC_DIR) -> 403.
+- Orphan Process: req.on('close') -> child.kill('SIGTERM').
+- SSE Crash Guard: child.on('error') -> gui event: error + done.
+- Trace Memory Guard: maxEvents = 50000 (traceTruncated = true, van giai tiep).
+- UI Performance: Trace Log gioi han 500 dong DOM, Depth Chart lay mau 250 diem,
+  SSE gom render qua requestAnimationFrame.
+
+================================================================================
+9. HUONG DAN VAN HANH, BIEN MOI TRUONG & KHAC PHUC SU CO
+================================================================================
+- Lenh chay:
+  * npm run build:engine   (hoac: make)
+  * npm start              (mac dinh http://127.0.0.1:3000)
+  * ./sudoku < input.txt   (hoac .\sudoku.exe < input.txt tren Windows)
+- Bien moi truong:
+  * PORT (3000), HOST (127.0.0.1), ENGINE_PATH / SUDOKU_ENGINE_PATH, CXX.
+- Khac phuc su co:
+  * Thieu binary -> chay npm run build:engine (khong can restart server.js).
+  * Thieu compiler -> cai g++/clang++ hoac chi dinh CXX.
+  * Trace bi cat o 50.000 su kien -> applyCursor van dung finalGrid o buoc cuoi.
 ================================================================================
