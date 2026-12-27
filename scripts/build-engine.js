@@ -4,8 +4,10 @@ const { spawnSync } = require('child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const BUILD_DIR = path.join(ROOT_DIR, 'build');
+const ENGINE_INCLUDE_DIR = path.join('engine', 'include');
+const ENGINE_SRC_DIR = path.join('engine', 'src');
 const EXE_EXT = process.platform === 'win32' ? '.exe' : '';
-const CXX_FLAGS = ['-std=c++17', '-O2', '-Wall', '-Wextra'];
+const CXX_FLAGS = ['-std=c++17', '-O2', '-Wall', '-Wextra', `-I${ENGINE_INCLUDE_DIR}`];
 
 function findCompiler() {
   const candidates = process.env.CXX
@@ -23,7 +25,8 @@ function findCompiler() {
 
 function compileTarget(compiler, sources, outputRelPath) {
   const outputPath = path.join(ROOT_DIR, outputRelPath);
-  const args = [...CXX_FLAGS, ...sources, '-o', outputPath];
+  const srcPaths = sources.map((file) => path.join(ENGINE_SRC_DIR, file));
+  const args = [...CXX_FLAGS, ...srcPaths, '-o', outputPath];
   console.log(`[build] ${compiler} ${args.join(' ')}`);
 
   const res = spawnSync(compiler, args, {
