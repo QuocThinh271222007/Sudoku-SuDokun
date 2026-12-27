@@ -27,15 +27,37 @@ Mỗi đỉnh lưu `used[v][c]` = số láng giềng đang mang màu `c`, nên t
 ## Cấu trúc thư mục
 
 ```
-Graph.h / Graph.cpp              Đồ thị vô hướng (danh sách kề + ma trận kề)
-SudokuGraph.h / SudokuGraph.cpp  Dựng đồ thị Sudoku, DSATUR + quay lui, ghi vết từng bước
-main.cpp                         Chương trình dòng lệnh: đọc 81 số, in lời giải
-api_main.cpp                     Engine cho web server (--validate, --solve, --stream)
-server.js                        HTTP server Node.js, gọi engine C++ và stream kết quả (SSE)
-public/                          Giao diện web (HTML/CSS/JS thuần)
-scripts/build-engine.js          Script build engine không cần make
-Makefile                         Build bằng make
-docs/                            Báo cáo kỹ thuật chi tiết
+engine/
+  include/
+    Graph.h                Đồ thị vô hướng (danh sách kề + ma trận kề)
+    SudokuGraph.h          Khai báo mô hình Sudoku 81 đỉnh/810 cạnh, DSATUR + quay lui
+  src/
+    Graph.cpp              Cài đặt Graph
+    SudokuGraph.cpp        Cài đặt DSATUR + quay lui + ghi vết từng bước
+    main.cpp               Chương trình dòng lệnh: đọc 81 số, in lời giải
+    api_main.cpp           Engine cho web server (--validate, --solve, --stream)
+server/
+  index.js                 Khởi chạy HTTP server Node.js
+  config.js                Cấu hình cổng, thư mục, MIME types
+  routes.js                Điều hướng REST API (/api/*) & static fallback
+  engine.js                Tìm binary C++ đa nền tảng & chạy IPC/SSE
+  httpUtils.js             Đọc body (<= 64KB), validate payload 81 số, sendJson
+  static.js                Phục vụ tệp tĩnh trong public/ (chống Path Traversal)
+public/
+  index.html               Giao diện web SPA
+  styles.css               Giao diện Sáng/Tối & bố cục responsive
+  js/
+    main.js                Khởi tạo DOM & gắn sự kiện bàn phím/UI
+    state.js               Trạng thái ứng dụng & tham chiếu DOM
+    constants.js           Bảng mẫu PRESETS & nhãn sự kiện
+    graphMath.js           Hàm toán đồ thị (đỉnh kề, bitmask, popcount, parse, tạo đề)
+    api.js                 Gọi REST API & đọc luồng SSE
+    render.js              Vẽ bảng 9×9, cạnh SVG, KPI, biểu đồ độ sâu & nhật ký
+    playback.js            Điều khiển phát lại (Replay) & Streaming SSE
+    game.js                Chế độ chơi (Timer, Undo, Ghi chú, Gợi ý, kiểm tra thắng)
+scripts/build-engine.js    Script build engine đa nền tảng không cần make
+Makefile                   Build bằng make
+docs/                      Báo cáo kỹ thuật chi tiết
 ```
 
 ## Yêu cầu
@@ -57,7 +79,7 @@ Lệnh tạo ra `sudoku[.exe]` (bản dòng lệnh) và `build/sudoku_engine[.ex
 Hoặc biên dịch tay bản dòng lệnh:
 
 ```bash
-g++ -std=c++17 -O2 Graph.cpp SudokuGraph.cpp main.cpp -o sudoku
+g++ -std=c++17 -O2 -Iengine/include engine/src/Graph.cpp engine/src/SudokuGraph.cpp engine/src/main.cpp -o sudoku
 ```
 
 ### 2. Chạy bản dòng lệnh
