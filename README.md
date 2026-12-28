@@ -111,7 +111,7 @@ So buoc to mau: 51
 npm start
 ```
 
-Mở http://127.0.0.1:3000 để xem quá trình tô màu từng bước. Có thể đổi cổng bằng biến môi trường `PORT`.
+Mở địa chỉ in ra trên terminal (mặc định http://127.0.0.1:3000; nếu cổng bị chiếm và không đặt `PORT`, server tự động chuyển sang cổng trống tiếp theo). Có thể cố định cổng bằng biến môi trường `PORT`.
 
 **Đang giải (bước 25/52):** ô đang tô được tô sáng, các đường nối tới đỉnh kề cùng hàng, cột và khối 3×3. Khung bên phải hiện độ bão hòa DSATUR, tập màu khả dụng và nhật ký từng sự kiện.
 

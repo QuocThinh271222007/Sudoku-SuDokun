@@ -162,7 +162,8 @@ Sudoku-SuDokun/
 - server/static.js    : serveStatic (chan Path Traversal -> 403).
 - server/routes.js    : GET /api/health, POST /api/validate, POST /api/solve,
                         POST /api/solve/stream, GET /*, 405 Method Not Allowed.
-- server/index.js     : http.createServer(handleRequest).listen(PORT, HOST).
+- server/index.js     : http.createServer(handleRequest); tu dong tang cong (+20)
+                        khi EADDRINUSE neu khong dat bien moi truong PORT.
 
 ================================================================================
 6. DAC TA TANG 3: HE THONG BIEN DICH DA NEN TANG
@@ -181,8 +182,11 @@ Sudoku-SuDokun/
                  popcount, parseGridString, pickPuzzle (Fisher-Yates).
 - state.js     : state, el, cellEls.
 - api.js       : fetchValidate, fetchSolve, fetchSolveStream.
-- render.js    : renderBoard, drawEdges (SVG), renderKPIs, renderStepInspector,
-                 renderDepthChart (250 diem), renderTraceLog (500 dong DOM).
+- render.js    : renderBoard, drawEdges (20 canh SVG neo goc tren-phai khong de so),
+                 renderKPIs, renderStepInspector, renderDepthChart (250 diem),
+                 renderTraceLog (500 dong DOM).
+- UI ngu canh  : Gop #presetSelect + Van moi; 1 checkbox Do thi ke (#chkGraph);
+                 tu dong an/hien #numpad/#gameBar va #playbackDeck theo trang thai.
 - playback.js  : applyCursor, startPlayback, runReplaySolve, runStreamSolve,
                  scheduleStreamRender (rAF).
 - game.js      : loadGrid, validateBoard, placeDigit, undo, useHint, Timer,

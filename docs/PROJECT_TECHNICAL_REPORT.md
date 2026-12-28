@@ -288,7 +288,7 @@ stateDiagram-v2
 | `server/engine.js` | `isExistingFile`, `resolveEnginePath`, `runEngineOnce`, `handleStreamSolve` | Phân giải binary động theo request, điều khiển `child_process.spawn`, biến đổi NDJSON thành SSE qua `readline` (`crlfDelay: Infinity`), xử lý `SIGTERM` và `child.on('error')` |
 | `server/static.js` | `serveStatic` | Phục vụ tệp tĩnh trong `public/`, chặn Path Traversal (`403`) |
 | `server/routes.js` | `handleRequest` | Định tuyến REST/SSE và tệp tĩnh |
-| `server/index.js` | `server` | Khởi tạo HTTP server trên `HOST:PORT` |
+| `server/index.js` | `server` | Khởi tạo HTTP server trên `HOST:PORT`, tự động tăng cổng tối đa +20 khi `EADDRINUSE` nếu không truyền biến `PORT` |
 
 ### 5.2. Hợp đồng giao tiếp HTTP Endpoints
 | Phương thức | Đường dẫn | Mã HTTP | Phản hồi |
@@ -325,14 +325,15 @@ stateDiagram-v2
 | `public/js/graphMath.js` | `arePeers`, `NEIGHBORS` (20 đỉnh kề/đỉnh), `maskToArray`, `computeCandidateMask`, `popcount`, `parseGridString`, `pickPuzzle` (hoán vị Fisher-Yates trên 9 màu) |
 | `public/js/state.js` | Đối tượng `state`, tập tham chiếu DOM `el`, mảng phần tử ô `cellEls` |
 | `public/js/api.js` | `fetchValidate`, `fetchSolve`, `fetchSolveStream` (`ReadableStream` + `TextDecoder`) |
-| `public/js/render.js` | `setBanner`, `updateCellInspectorBar`, `drawEdges` (20 cạnh SVG), `renderBoard`, `renderKPIs`, `renderStepInspector`, `renderDepthChart` (`<svg>` lấy mẫu 250 điểm), `renderTraceLog` (giới hạn 500 dòng DOM), `highlightCurrentLogRow` |
+| `public/js/render.js` | `setBanner`, `updateCellInspectorBar`, `drawEdges` (20 cạnh SVG neo góc trên-phải ô, không đè chữ số), `renderBoard`, `renderKPIs`, `renderStepInspector`, `renderDepthChart` (`<svg>` lấy mẫu 250 điểm), `renderTraceLog` (giới hạn 500 dòng DOM), `highlightCurrentLogRow` |
 | `public/js/playback.js` | `resultText`, `updatePlaybackControls`, `stopPlayback`, `resetTrace`, `applyCursor`, `startPlayback`, `runReplaySolve`, `runStreamSolve`, `scheduleStreamRender` (`requestAnimationFrame`) |
 | `public/js/game.js` | `refreshConflicts`, `startTimer`/`stopTimer`/`tickTimer`, `updateGameHud`, `loadGrid`, `validateBoard`, `selectCell`, `placeDigit`, `editSelectedCell`, `undo`, `newGame`, `snapshotPlayerBoard`, `exitReplay`, `useHint` |
 | `public/js/main.js` | `initGridDOM`, `bindEvents` (event delegation cho `traceLog`; phím tắt `1..9`, `0/Del/Backspace`, phím mũi tên modulo 9, `Ctrl/Cmd+Z`), nạp mặc định `PRESETS.easy` |
 
 ### 7.2. Giao diện và tham số hiển thị (`public/index.html`, `public/styles.css`)
-- Chủ đề giao diện: `data-theme="light" | "dark"` thông qua CSS Custom Properties.
-- Tốc độ phát lại: `500ms` (0.25×), `180ms` (0.5×), `70ms` (1×), `25ms` (3×), `8ms` (10×), `1ms` (Tối đa).
+- **Thanh công cụ hợp nhất:** Một bộ chọn duy nhất `#presetSelect` (`Dễ`, `Trung bình`, `Khó`, `Tối thiểu 17 ô`, `Mẫu xung đột`) kết hợp nút `Ván mới` (`#btnNewGame`), `Nhập`, `Xóa`; chế độ chạy `Phát lại | Trực tiếp`, nút `Giải` và chuyển đổi chủ đề `data-theme="light" | "dark"`.
+- **Hiển thị theo ngữ cảnh:** Tùy chọn `Đồ thị kề` (`#chkGraph`) đồng bộ cả nền 20 ô kề và 20 cạnh SVG neo góc trên-phải. Khi chơi hiển thị `#numpad` và `#gameBar`; khi phát lại/trực tiếp hiển thị `#playbackDeck` kèm nút `Về ván chơi` (`#btnBackToGame`) và ẩn vùng nhập số.
+- **Tốc độ phát lại:** `500ms` (0.25×), `180ms` (0.5×), `70ms` (1×), `25ms` (3×), `8ms` (10×), `1ms` (Tối đa).
 
 ---
 
@@ -380,4 +381,5 @@ npm start
 | :--- | :--- | :--- |
 | `/api/health` trả `"ok": false` | Chưa có binary trong `build/` | Chạy `npm run build:engine` hoặc đặt `ENGINE_PATH` (không cần khởi động lại server) |
 | `No C++ compiler found` | Thiếu trình biên dịch C++17 trong `PATH` | Cài đặt `g++`/`clang++` hoặc cấu hình biến `CXX` |
+| `EADDRINUSE` trên cổng 3000 | Cổng mặc định đang bị tiến trình khác sử dụng | `server/index.js` tự động thử cổng tiếp theo (+20); hoặc chỉ định `PORT` cố định |
 | `traceTruncated === true` | Số sự kiện vượt `50000` | `applyCursor()` tự đồng bộ `currentGrid = finalGrid` tại bước cuối |
