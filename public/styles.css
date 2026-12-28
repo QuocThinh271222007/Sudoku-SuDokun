@@ -805,3 +805,4 @@ html, body {
 }
 .toggle-chip { white-space: nowrap; }
 .panel-toggles { flex-wrap: wrap; }
+.speed-control { display: inline-flex; align-items: center; gap: 6px; }

@@ -41,22 +41,28 @@ export function drawEdges(v) {
   const box = svg.getBoundingClientRect();
   if (!box.width) return;
   svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
-  const center = (i) => {
+
+  // Neo đỉnh đồ thị tại góc trên-phải của mỗi ô để không đè lên chữ số ở giữa
+  const anchor = (i) => {
     const r = cellEls[i].getBoundingClientRect();
-    return [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2];
+    return [r.left - box.left + r.width - 6, r.top - box.top + 6];
   };
-  const [x1, y1] = center(v);
+
+  const [x1, y1] = anchor(v);
   const cv = state.currentGrid[v];
-  let html = '';
+  let linesHtml = '';
+  let nodesHtml = '';
+
   for (const u of NEIGHBORS[v]) {
-    const [x2, y2] = center(u);
+    const [x2, y2] = anchor(u);
     const clash = cv !== 0 && state.currentGrid[u] === cv;
     const col = clash ? 'var(--rose)' : 'var(--accent)';
-    html += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${clash ? 2 : 1}" opacity="${clash ? 0.9 : 0.35}"/>`;
-    html += `<circle cx="${x2}" cy="${y2}" r="3" fill="${col}"/>`;
+    linesHtml += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${clash ? 1.8 : 0.9}" opacity="${clash ? 0.88 : 0.22}"/>`;
+    nodesHtml += `<circle cx="${x2}" cy="${y2}" r="${clash ? 3.2 : 2.2}" fill="${col}" opacity="${clash ? 0.95 : 0.55}"/>`;
   }
-  html += `<circle cx="${x1}" cy="${y1}" r="5" fill="var(--accent)"/>`;
-  svg.innerHTML = html;
+
+  nodesHtml += `<circle cx="${x1}" cy="${y1}" r="3.6" fill="var(--accent)"/>`;
+  svg.innerHTML = linesHtml + nodesHtml;
 }
 
 export function renderBoard(activeEv = null) {
@@ -72,7 +78,7 @@ export function renderBoard(activeEv = null) {
     if (isGiven) cell.classList.add('is-given');
     if (state.conflicts.includes(v)) cell.classList.add('is-conflict');
     if (state.selectedCell === v) cell.classList.add('is-selected');
-    if (state.showPeers && focusVertex !== null && focusVertex >= 0 && arePeers(focusVertex, v)) {
+    if (state.showGraph && focusVertex !== null && focusVertex >= 0 && arePeers(focusVertex, v)) {
       cell.classList.add('is-peer');
     }
     if (activeEv && activeEv.vertex === v) {

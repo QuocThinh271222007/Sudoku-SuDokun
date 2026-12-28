@@ -19,30 +19,23 @@
       </div>
 
       <div class="toolbar">
-        <select id="presetSelect" class="select-input" title="Chọn bảng mẫu" aria-label="Bảng mẫu">
-          <option value="">Bảng mẫu…</option>
-          <option value="easy">Dễ (30 ô gợi ý)</option>
-          <option value="medium">Trung bình (26 ô gợi ý)</option>
-          <option value="hard">Khó (22 ô gợi ý)</option>
+        <select id="presetSelect" class="select-input" title="Chọn độ khó hoặc bảng mẫu" aria-label="Độ khó và bảng mẫu">
+          <option value="easy" selected>Dễ (30 ô)</option>
+          <option value="medium">Trung bình (26 ô)</option>
+          <option value="hard">Khó (22 ô)</option>
           <option value="minimal17">Tối thiểu 17 ô</option>
           <option value="invalid">Mẫu xung đột</option>
         </select>
 
-        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập chuỗi</button>
-        <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng">Xóa bảng</button>
-        <button id="btnValidate" class="btn btn-ghost" type="button" title="Kiểm tra ràng buộc">Kiểm tra</button>
-        <select id="levelSelect" class="select-input" aria-label="Độ khó">
-          <option value="easy">Dễ</option>
-          <option value="medium">Trung bình</option>
-          <option value="hard">Khó</option>
-        </select>
-        <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới">Game mới</button>
+        <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới theo mức đã chọn">Ván mới</button>
+        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập</button>
+        <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng để tự soạn đề">Xóa</button>
 
         <div class="divider-v"></div>
 
         <div class="segmented" role="group" aria-label="Chế độ chạy">
           <button id="modeReplay" class="seg-btn active" type="button" data-mode="replay">Phát lại</button>
-          <button id="modeStream" class="seg-btn" type="button" data-mode="stream">Trực tiếp (SSE)</button>
+          <button id="modeStream" class="seg-btn" type="button" data-mode="stream">Trực tiếp</button>
         </div>
 
         <button id="btnSolve" class="btn btn-primary" type="button">Giải</button>
@@ -68,12 +61,8 @@
               <span>Ứng viên</span>
             </label>
             <label class="toggle-chip">
-              <input type="checkbox" id="chkPeers" checked />
-              <span>Đỉnh kề</span>
-            </label>
-            <label class="toggle-chip">
               <input type="checkbox" id="chkGraph" checked />
-              <span>Chế độ đồ thị</span>
+              <span>Đồ thị kề</span>
             </label>
           </div>
         </div>
@@ -88,8 +77,8 @@
           </div>
         </div>
 
-        <!-- Bàn phím số cho màn hình cảm ứng/nhỏ -->
-        <div class="numpad" aria-label="Bàn phím số">
+        <!-- Bàn phím số -->
+        <div id="numpad" class="numpad" aria-label="Bàn phím số">
           <button class="num-btn" data-digit="1" type="button">1</button>
           <button class="num-btn" data-digit="2" type="button">2</button>
           <button class="num-btn" data-digit="3" type="button">3</button>
@@ -102,7 +91,7 @@
           <button class="num-btn num-clear" data-digit="0" type="button" title="Xóa ô">⌫</button>
         </div>
 
-        <div class="game-bar">
+        <div id="gameBar" class="game-bar">
           <div>
             <span class="game-stat" id="gameTimer">00:00</span>
             <span class="game-stat" id="gameErrors">Lỗi: 0</span>
@@ -111,12 +100,11 @@
             <button id="btnUndo" class="btn" type="button">Hoàn tác</button>
             <button id="btnNote" class="btn" type="button">Ghi chú: Tắt</button>
             <button id="btnHint" class="btn" type="button">Gợi ý</button>
-            <button id="btnBackToGame" class="btn btn-secondary hidden" type="button">Về ván chơi</button>
           </div>
         </div>
 
-        <!-- Điều khiển phát lại -->
-        <div class="playback-deck">
+        <!-- Điều khiển phát lại (chỉ hiện khi đang Replay/Stream) -->
+        <div id="playbackDeck" class="playback-deck hidden">
           <div class="playback-row">
             <div class="playback-buttons">
               <button id="btnFirst" class="btn btn-icon" type="button" title="Về đầu" disabled>⏮</button>
@@ -126,6 +114,7 @@
               <button id="btnLast" class="btn btn-icon" type="button" title="Đến cuối" disabled>⏭</button>
             </div>
             <div class="speed-control">
+              <button id="btnBackToGame" class="btn btn-secondary hidden" type="button">Về ván chơi</button>
               <select id="speedSelect" class="select-input select-sm" aria-label="Tốc độ phát">
                 <option value="500">0.25×</option>
                 <option value="180">0.5×</option>

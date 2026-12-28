@@ -11,7 +11,6 @@ import {
 } from './playback.js';
 import {
   loadGrid,
-  validateBoard,
   selectCell,
   editSelectedCell,
   undo,
@@ -44,8 +43,7 @@ function bindEvents() {
     const key = e.target.value;
     if (!key || !PRESETS[key]) return;
     const parsed = parseGridString(PRESETS[key]);
-    if (parsed.grid) loadGrid(parsed.grid);
-    e.target.value = '';
+    if (parsed.grid) loadGrid(parsed.grid, key !== 'invalid');
   });
 
   el.chkGraph.addEventListener('change', (e) => {
@@ -63,8 +61,6 @@ function bindEvents() {
   el.btnClear.addEventListener('click', () => {
     loadGrid(new Array(81).fill(0), false);
   });
-
-  el.btnValidate.addEventListener('click', () => validateBoard(false));
 
   el.btnSolve.addEventListener('click', () => {
     if (state.mode === 'stream') runStreamSolve();
@@ -88,11 +84,6 @@ function bindEvents() {
 
   el.chkCandidates.addEventListener('change', (e) => {
     state.showCandidates = e.target.checked;
-    renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null);
-  });
-
-  el.chkPeers.addEventListener('change', (e) => {
-    state.showPeers = e.target.checked;
     renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null);
   });
 

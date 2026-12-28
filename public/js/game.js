@@ -51,6 +51,11 @@ export function updateGameHud() {
   el.btnNote.classList.toggle('is-on', state.noteMode);
   const inReplay = state.events.length > 0 || state.isStreaming;
   const lock = !state.gameMode || inReplay;
+
+  el.playbackDeck.classList.toggle('hidden', !inReplay);
+  el.numpad.classList.toggle('hidden', inReplay);
+  el.gameBar.classList.toggle('hidden', !state.gameMode || inReplay);
+
   el.btnUndo.disabled = lock || state.undoStack.length === 0;
   el.btnHint.disabled = lock;
   el.btnNote.disabled = lock;
@@ -189,7 +194,8 @@ export function undo() {
 }
 
 export function newGame() {
-  loadGrid(pickPuzzle(el.levelSelect.value), true);
+  const level = el.presetSelect.value || 'easy';
+  loadGrid(pickPuzzle(level), level !== 'invalid');
 }
 
 export function snapshotPlayerBoard() {
