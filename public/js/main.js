@@ -1,7 +1,7 @@
 import { PRESETS } from './constants.js';
 import { parseGridString } from './graphMath.js';
 import { state, el, cellEls } from './state.js';
-import { renderBoard } from './render.js';
+import { renderBoard, exportTraceCsv } from './render.js';
 import {
   stopPlayback,
   applyCursor,
@@ -113,6 +113,9 @@ function bindEvents() {
     stopPlayback();
     applyCursor(Number(row.dataset.cursor));
   });
+  if (el.btnExportCsv) {
+    el.btnExportCsv.addEventListener('click', exportTraceCsv);
+  }
 
   document.addEventListener('keydown', (e) => {
     if (!el.importModal.classList.contains('hidden')) return;

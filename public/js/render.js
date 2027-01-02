@@ -1,5 +1,5 @@
 import { ACTION_LABELS } from './constants.js';
-import { arePeers, NEIGHBORS, maskToArray, computeCandidateMask } from './graphMath.js';
+import { arePeers, NEIGHBORS, maskToArray, computeCandidateMask, popcount } from './graphMath.js';
 import { state, el, cellEls } from './state.js';
 
 function cornerHtml(has) {
@@ -20,7 +20,7 @@ export function setBanner(type, message) {
 
 export function updateCellInspectorBar() {
   if (state.selectedCell === null) {
-    el.cellInspectorBar.innerHTML = '<span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>';
+    el.cellInspectorBar.innerHTML = '<span>Chọn ô · 1–9: điền · 0/Del: xóa</span>';
     return;
   }
   const v = state.selectedCell;
@@ -142,8 +142,7 @@ export function renderStepInspector(ev) {
   if (!ev) {
     el.stepActionBadge.className = 'action-pill';
     el.stepActionBadge.textContent = 'SẴN SÀNG';
-    el.stepInspectorBody.innerHTML =
-      '<div class="inspector-empty">Nhấn <strong>Giải</strong> để quan sát cách chọn đỉnh DSATUR và tập màu khả dụng.</div>';
+    el.stepInspectorBody.innerHTML = '<div class="inspector-empty">Chưa có dữ liệu bước.</div>';
     return;
   }
 
@@ -153,7 +152,7 @@ export function renderStepInspector(ev) {
   if (ev.type === 'solved') {
     el.stepInspectorBody.innerHTML = `
       <div class="inspector-empty" style="color: var(--emerald); font-weight: 600;">
-        Đã tô màu hợp lệ toàn bộ 81 đỉnh sau ${ev.stepCount} bước (độ sâu ${ev.depth}).
+        Hoàn tất 81/81 đỉnh · ${ev.stepCount} gán · d=${ev.depth}.
       </div>`;
     return;
   }
@@ -230,40 +229,129 @@ export function renderDepthChart() {
   `;
 }
 
-function createLogRow(ev, idx) {
-  const row = document.createElement('div');
-  row.className = 'log-row';
-  row.dataset.cursor = String(idx);
-  const pos = ev.vertex >= 0 ? `H${Math.floor(ev.vertex / 9) + 1}C${(ev.vertex % 9) + 1}` : 'TẤT CẢ';
-  const detail =
-    ev.type === 'assign'
-      ? `màu=${ev.value} · khả dụng={${maskToArray(ev.candidateMask).join(',')}}`
-      : ev.type === 'unassign'
-      ? `hoàn tác ${ev.prevValue} → 0`
-      : ev.type === 'deadend'
-      ? 'hết màu khả dụng'
-      : `xong sau ${ev.stepCount} bước`;
+function getEmptyVertices() {
+  const cols = [];
+  for (let v = 0; v < 81; v++) {
+    if (state.initialGrid[v] === 0) cols.push(v);
+  }
+  return cols;
+}
 
-  row.innerHTML = `
-    <span>#${ev.seq}</span>
-    <span class="log-type-${ev.type}">${ACTION_LABELS[ev.type] || ev.type.toUpperCase()}</span>
-    <span>${pos} (d=${ev.depth})</span>
-    <span>${detail}</span>
-  `;
-  return row;
+function buildMatrixRows(maxSteps = 150) {
+  const emptyVerts = getEmptyVertices();
+  const board = [...state.initialGrid];
+  const rows = [];
+
+  // Step 0: trạng thái khởi tạo (giống Step 0 trong BtapLTDT.xlsx)
+  const row0 = emptyVerts.map((v) => {
+    const mask = computeCandidateMask(board, v);
+    const cnt = popcount(mask);
+    const sat = 9 - cnt;
+    return {
+      text: `(${sat},${cnt})`,
+      cls: '',
+      title: `Đỉnh v=${v} (H${Math.floor(v / 9) + 1}C${(v % 9) + 1}): bão hòa ${sat}/9, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
+    };
+  });
+  rows.push({ step: 0, cursor: 0, ev: null, cells: row0 });
+
+  const limit = Math.min(state.events.length, maxSteps);
+  for (let i = 0; i < limit; i++) {
+    const ev = state.events[i];
+    if (ev.type === 'assign') board[ev.vertex] = ev.value;
+    else if (ev.type === 'unassign') board[ev.vertex] = 0;
+
+    const cells = emptyVerts.map((v) => {
+      if (ev.vertex === v) {
+        const sat = 9 - ev.candidateCount;
+        if (ev.type === 'assign') {
+          return {
+            text: `(${sat},${ev.value})*`,
+            cls: 'ltdt-star',
+            title: `Bước ${ev.seq}: Chọn đỉnh v=${v}, bão hòa ${sat}/9, chốt tô màu ${ev.value}`,
+          };
+        }
+        if (ev.type === 'unassign') {
+          return {
+            text: `↩${ev.prevValue}`,
+            cls: 'ltdt-backtrack',
+            title: `Bước ${ev.seq}: Quay lui gỡ màu ${ev.prevValue} tại v=${v}`,
+          };
+        }
+        if (ev.type === 'deadend') {
+          return {
+            text: '(9,∅)!',
+            cls: 'ltdt-deadend',
+            title: `Bước ${ev.seq}: Ngõ cụt tại v=${v} (không còn màu khả dụng)`,
+          };
+        }
+      }
+
+      if (board[v] !== 0) {
+        return {
+          text: '-',
+          cls: 'ltdt-done',
+          title: `Đỉnh v=${v} đã tô màu ${board[v]}`,
+        };
+      }
+
+      const mask = computeCandidateMask(board, v);
+      const cnt = popcount(mask);
+      const sat = 9 - cnt;
+      return {
+        text: `(${sat},${cnt})`,
+        cls: '',
+        title: `Đỉnh v=${v}: bão hòa ${sat}/9, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
+      };
+    });
+
+    rows.push({ step: ev.seq, cursor: i + 1, ev, cells });
+  }
+
+  return { emptyVerts, rows, truncated: state.events.length > limit };
+}
+
+export function exportTraceCsv() {
+  if (!state.events.length) return;
+  const { emptyVerts, rows } = buildMatrixRows(500);
+  const lines = [];
+  lines.push(['Tô màu đồ thị Sudoku 9x9 (DSATUR + Quay lui)'].join(','));
+  lines.push(['Step', ...emptyVerts.map((v) => `v${v}(H${Math.floor(v / 9) + 1}C${(v % 9) + 1})`)].join(','));
+
+  for (const r of rows) {
+    lines.push([r.step, ...r.cells.map((c) => `"${c.text}"`)].join(','));
+  }
+
+  const visit = state.events
+    .filter((e) => e.type === 'assign')
+    .map((e) => `v${e.vertex}=${e.value}`);
+  lines.push(`"Visit = {${visit.join(', ')}}"`);
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'sudoku_ltdt_table.csv';
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export function highlightCurrentLogRow() {
   const prev = el.traceLog.querySelector('.log-row.is-current');
   if (prev) prev.classList.remove('is-current');
-  if (state.cursor > 0 && state.cursor <= 500) {
-    const cur = el.traceLog.querySelector(`.log-row[data-cursor="${state.cursor}"]`);
-    if (cur) {
-      cur.classList.add('is-current');
-      const box = el.traceLog;
-      const top = cur.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-      if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) {
-        box.scrollTop = top - box.clientHeight / 2;
+  const cur = el.traceLog.querySelector(`.log-row[data-cursor="${state.cursor}"]`);
+  if (cur) {
+    cur.classList.add('is-current');
+    const box = el.traceLog;
+    const top = cur.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop + 72 || top + cur.offsetHeight > box.scrollTop + box.clientHeight) {
+      box.scrollTop = Math.max(0, top - box.clientHeight / 2);
+    }
+    const star = cur.querySelector('.ltdt-star, .ltdt-backtrack, .ltdt-deadend');
+    if (star) {
+      const left = star.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+      if (left < box.scrollLeft + 56 || left + star.offsetWidth > box.scrollLeft + box.clientWidth) {
+        box.scrollLeft = Math.max(0, left - box.clientWidth / 2);
       }
     }
   }
@@ -271,23 +359,88 @@ export function highlightCurrentLogRow() {
 
 export function renderTraceLog() {
   const total = state.events.length;
-  el.logCount.textContent = `${total} sự kiện`;
+  el.logCount.textContent = `${total} bước`;
+  if (el.btnExportCsv) el.btnExportCsv.disabled = total === 0;
+
   if (total === 0) {
-    el.traceLog.innerHTML = '<div class="log-empty">Chưa có sự kiện nào.</div>';
+    el.traceLog.innerHTML = '<div class="log-empty">Chưa có dữ liệu.</div>';
     return;
   }
 
-  const maxRender = Math.min(total, 500);
+  const { emptyVerts, rows, truncated } = buildMatrixRows(150);
+  const colSpan = emptyVerts.length + 1;
+
+  const table = document.createElement('table');
+  table.className = 'ltdt-table';
+
+  const thead = document.createElement('thead');
+  thead.innerHTML = `
+    <tr class="ltdt-title-row">
+      <th colspan="${colSpan}">Tô màu đồ thị Sudoku 9×9 (${emptyVerts.length} đỉnh cần tô · 810 cạnh)</th>
+    </tr>
+    <tr class="ltdt-algo-row">
+      <th colspan="${colSpan}">DSATUR + Quay lui · (sat, k) · (sat, màu)* = chốt · - = đã tô · ↩ = quay lui</th>
+    </tr>
+    <tr class="ltdt-head-row">
+      <th class="sticky-col">Step</th>
+      ${emptyVerts
+        .map((v) => `<th title="Hàng ${Math.floor(v / 9) + 1}, Cột ${(v % 9) + 1}">v${v}</th>`)
+        .join('')}
+    </tr>
+  `;
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.className = `log-row${r.ev ? ` log-row-${r.ev.type}` : ''}`;
+    tr.dataset.cursor = String(r.cursor);
+
+    let html = `<td class="sticky-col col-step">${r.step}</td>`;
+    for (const c of r.cells) {
+      html += `<td class="${c.cls}" title="${c.title}">${c.text}</td>`;
+    }
+    tr.innerHTML = html;
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+
   const frag = document.createDocumentFragment();
-  for (let i = 0; i < maxRender; i++) {
-    frag.appendChild(createLogRow(state.events[i], i + 1));
+  frag.appendChild(table);
+
+  // Dòng tổng kết Visit & Tính toán (giống sheet Prim/Dijkstra trong BtapLTDT.xlsx)
+  const visited = [];
+  const notes = [];
+  for (const ev of state.events) {
+    if (ev.type === 'assign') visited.push(`v${ev.vertex}(${ev.value})`);
+    else if (ev.type === 'deadend' && notes.length < 3) {
+      notes.push(`step ${ev.seq}: tại v${ev.vertex} hết màu khả dụng (9,∅) nên quay lui`);
+    }
   }
-  if (total > maxRender) {
-    const note = document.createElement('div');
-    note.className = 'log-empty';
-    note.textContent = `Đang hiển thị ${maxRender} / ${total} sự kiện đầu tiên (kéo thanh thời gian để xem toàn bộ).`;
-    frag.appendChild(note);
-  }
+
+  const footer = document.createElement('div');
+  footer.className = 'ltdt-footer';
+  const visitPreview =
+    visited.length > 18
+      ? `${visited.slice(0, 18).join(', ')}, … (${visited.length} lần gán)`
+      : visited.join(', ');
+  const st = state.stats;
+  footer.innerHTML = `
+    <div><strong>Visit</strong> = {${visitPreview}}</div>
+    ${
+      st
+        ? `<div><strong>Tính toán:</strong> ${st.totalSteps} bước tô màu · ${st.unassignCount} quay lui · ${st.deadEndCount} ngõ cụt · ${st.elapsedMs.toFixed(2)} ms</div>`
+        : ''
+    }
+    ${notes.length ? `<div class="ltdt-note"><strong>Ghi chú:</strong> ${notes.join(' ; ')}</div>` : ''}
+    ${
+      truncated
+        ? `<div class="ltdt-note">Hiển thị Step 0..150 / ${total} bước (dùng thanh tua hoặc Xuất CSV để xem đủ).</div>`
+        : ''
+    }
+  `;
+  frag.appendChild(footer);
+
   el.traceLog.innerHTML = '';
   el.traceLog.appendChild(frag);
   highlightCurrentLogRow();

@@ -70,6 +70,7 @@ export const el = {
   chartMeta: document.getElementById('chartMeta'),
   traceLog: document.getElementById('traceLog'),
   logCount: document.getElementById('logCount'),
+  btnExportCsv: document.getElementById('btnExportCsv'),
   importModal: document.getElementById('importModal'),
   importGrid: document.getElementById('importGrid'),
   importNumpad: document.getElementById('importNumpad'),

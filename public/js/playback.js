@@ -15,8 +15,8 @@ import { clearHintPanel } from './advisor.js';
 let streamRenderQueued = false;
 
 export function resultText(stats, total) {
-  const trunc = stats.traceTruncated ? ' (lịch sử bị cắt ở 50.000 sự kiện)' : '';
-  return `${stats.totalSteps} lần gán màu · ${total} sự kiện (gán, quay lui, ngõ cụt) · ${stats.elapsedMs.toFixed(2)} ms${trunc}`;
+  const trunc = stats.traceTruncated ? ' (cắt ở 50.000 bước)' : '';
+  return `${stats.totalSteps} gán · ${total} bước · ${stats.elapsedMs.toFixed(2)} ms${trunc}`;
 }
 
 export function updatePlaybackControls() {
@@ -30,7 +30,7 @@ export function updatePlaybackControls() {
   el.timelineSlider.max = String(state.events.length);
   el.timelineSlider.value = String(state.cursor);
   el.timelineCounter.textContent = `${state.cursor} / ${state.events.length}`;
-  el.timelineCounter.title = 'Bước hiện tại / tổng số sự kiện (gán + quay lui + ngõ cụt + hoàn tất)';
+  el.timelineCounter.title = 'Bước hiện tại / Tổng số bước';
   el.btnPlayPause.textContent = state.isPlaying ? '⏸ Tạm dừng' : '▶ Phát';
 
   updateGameHud();
@@ -112,7 +112,7 @@ export function startPlayback() {
 export async function runReplaySolve() {
   snapshotPlayerBoard();
   resetTrace();
-  setBanner('info', 'Đang giải bằng backend C++ SudokuGraph…');
+  setBanner('info', 'Đang giải (C++)…');
   el.btnSolve.disabled = true;
 
   try {
@@ -127,7 +127,7 @@ export async function runReplaySolve() {
       const n = state.conflicts.length;
       if (state.playerSnapshot) exitReplay();
       state.conflicts = data.conflicts || [];
-      setBanner('error', `Bảng đầu vào không hợp lệ: có ${n} đỉnh xung đột.`);
+      setBanner('error', `Xung đột tại ${n} đỉnh.`);
       renderBoard();
       renderKPIs(0);
       return;
@@ -138,10 +138,10 @@ export async function runReplaySolve() {
     updatePlaybackControls();
 
     if (data.solved) {
-      setBanner('success', `Đã giải xong: ${resultText(data.stats, state.events.length)}. Đang phát lại…`);
+      setBanner('success', `Giải xong: ${resultText(data.stats, state.events.length)}.`);
       startPlayback();
     } else {
-      setBanner('warn', `Không có lời giải sau ${data.stats.totalSteps} bước (${data.stats.elapsedMs.toFixed(2)} ms).`);
+      setBanner('warn', `Vô nghiệm · ${data.stats.totalSteps} gán · ${data.stats.elapsedMs.toFixed(2)} ms.`);
       applyCursor(state.events.length);
     }
   } catch (err) {
@@ -169,7 +169,7 @@ function handleStreamMessage(eventName, payload) {
   if (eventName === 'meta') {
     state.conflicts = payload.conflicts || [];
     if (!payload.valid) {
-      setBanner('error', `Bảng đầu vào không hợp lệ: có ${state.conflicts.length} đỉnh xung đột.`);
+      setBanner('error', `Xung đột tại ${state.conflicts.length} đỉnh.`);
     }
   } else if (eventName === 'step') {
     state.events.push(payload);
@@ -185,7 +185,7 @@ function handleStreamMessage(eventName, payload) {
     if (payload.solved) {
       setBanner('success', `Hoàn tất: ${resultText(payload.stats, state.events.length)}.`);
     } else if (payload.stats.valid) {
-      setBanner('warn', `Hoàn tất: Vô nghiệm sau ${payload.stats.totalSteps} bước.`);
+      setBanner('warn', `Vô nghiệm · ${payload.stats.totalSteps} gán.`);
     }
   } else if (eventName === 'error') {
     setBanner('error', payload.error || 'Lỗi luồng SSE');
@@ -205,16 +205,16 @@ export async function runStreamSolve() {
   el.btnSolve.textContent = 'Dừng';
   el.btnSolve.classList.add('is-stop');
   el.kpiStatus.textContent = 'ĐANG CHẠY';
-  setBanner('info', 'Đang nhận luồng sự kiện DSATUR + Quay lui trực tiếp từ C++…');
+  setBanner('info', 'Đang nhận luồng SSE…');
   updatePlaybackControls();
 
   try {
     await fetchSolveStream(state.initialGrid, state.streamAbort.signal, handleStreamMessage);
   } catch (err) {
     if (err.name === 'AbortError') {
-      setBanner('warn', 'Đã dừng luồng trực tiếp.');
+      setBanner('warn', 'Đã dừng luồng SSE.');
     } else {
-      setBanner('error', `Lỗi luồng SSE: ${err.message}`);
+      setBanner('error', `Lỗi SSE: ${err.message}`);
     }
   } finally {
     state.isStreaming = false;

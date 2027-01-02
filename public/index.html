@@ -19,17 +19,17 @@
       </div>
 
       <div class="toolbar">
-        <select id="presetSelect" class="select-input" title="Chọn độ khó hoặc bảng mẫu" aria-label="Độ khó và bảng mẫu">
+        <select id="presetSelect" class="select-input" title="Độ khó / Bảng mẫu" aria-label="Độ khó và bảng mẫu">
           <option value="easy" selected>Dễ (30 ô)</option>
           <option value="medium">Trung bình (26 ô)</option>
           <option value="hard">Khó (22 ô)</option>
-          <option value="minimal17">Tối thiểu 17 ô</option>
+          <option value="minimal17">17 ô tối thiểu</option>
           <option value="invalid">Mẫu xung đột</option>
         </select>
 
-        <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới theo mức đã chọn">Ván mới</button>
-        <button id="btnImport" class="btn btn-ghost" type="button" title="Mở bảng Sudoku trống để nhập đề trực quan">Nhập đề</button>
-        <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng để tự soạn đề">Xóa</button>
+        <button id="btnNewGame" class="btn btn-ghost" type="button" title="Sinh ván mới">Ván mới</button>
+        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập đề trên lưới 9×9">Nhập đề</button>
+        <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa bảng">Xóa</button>
 
         <div class="divider-v"></div>
 
@@ -39,7 +39,7 @@
         </div>
 
         <button id="btnSolve" class="btn btn-primary" type="button">Giải</button>
-        <button id="btnTheme" class="btn btn-icon" type="button" title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện">◐</button>
+        <button id="btnTheme" class="btn btn-icon" type="button" title="Sáng / Tối" aria-label="Đổi giao diện">◐</button>
       </div>
     </header>
 
@@ -73,7 +73,7 @@
             <svg id="graphOverlay" class="graph-overlay" aria-hidden="true"></svg>
           </div>
           <div class="cell-inspector-bar" id="cellInspectorBar">
-            <span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>
+            <span>Chọn ô · 1–9: điền · 0/Del: xóa</span>
           </div>
         </div>
 
@@ -99,18 +99,18 @@
           <div class="game-actions">
             <button id="btnUndo" class="btn" type="button">Hoàn tác</button>
             <button id="btnNote" class="btn" type="button">Ghi chú: Tắt</button>
-            <button id="btnCheckSolvable" class="btn" type="button" title="Kiểm tra trạng thái hiện tại có còn giải được không">Kiểm tra giải</button>
-            <button id="btnHint" class="btn" type="button" title="Gợi ý 3 bước giải tiếp theo từ trạng thái hiện tại">Gợi ý bước</button>
+            <button id="btnCheckSolvable" class="btn" type="button" title="Kiểm tra khả năng giải">Kiểm tra</button>
+            <button id="btnHint" class="btn" type="button" title="Gợi ý 3 bước tiếp theo">Gợi ý</button>
           </div>
         </div>
 
-        <!-- Bảng gợi ý các bước giải tiếp theo -->
+        <!-- Bảng gợi ý bước tiếp theo -->
         <div id="hintPanel" class="hint-panel hidden">
           <div class="hint-panel-header">
-            <span class="hint-panel-title">Gợi ý các bước giải tiếp theo</span>
+            <span class="hint-panel-title">Gợi ý bước tiếp theo</span>
             <div class="hint-panel-actions">
-              <button id="btnApplyHint" class="btn btn-secondary select-sm" type="button">Áp dụng bước 1</button>
-              <button id="btnCloseHint" class="btn btn-icon select-sm" type="button" aria-label="Đóng gợi ý">✕</button>
+              <button id="btnApplyHint" class="btn btn-secondary select-sm" type="button">Điền bước 1</button>
+              <button id="btnCloseHint" class="btn btn-icon select-sm" type="button" aria-label="Đóng">✕</button>
             </div>
           </div>
           <div id="hintList" class="hint-list"></div>
@@ -176,31 +176,34 @@
           </div>
         </section>
 
-        <!-- Chi tiết bước DSATUR & Biểu đồ độ sâu -->
+        <!-- Chi tiết bước & Biểu đồ độ sâu -->
         <section class="panel inspector-panel">
           <div class="panel-header">
-            <h2 class="panel-title">Chi tiết bước DSATUR</h2>
+            <h2 class="panel-title">Chi tiết bước</h2>
             <div class="panel-title-group">
               <span class="meta-text" id="chartMeta">Độ sâu 0</span>
               <span class="action-pill" id="stepActionBadge">SẴN SÀNG</span>
             </div>
           </div>
           <div class="inspector-body" id="stepInspectorBody">
-            <div class="inspector-empty">Nhấn <strong>Giải</strong> để quan sát cách chọn đỉnh DSATUR và tập màu khả dụng.</div>
+            <div class="inspector-empty">Chưa có dữ liệu bước.</div>
           </div>
           <div class="chart-wrap">
             <svg id="depthChart" viewBox="0 0 400 64" preserveAspectRatio="none" aria-label="Biểu đồ độ sâu đệ quy"></svg>
           </div>
         </section>
 
-        <!-- Nhật ký thực thi -->
+        <!-- Bảng vết thuật toán -->
         <section class="panel log-panel">
           <div class="panel-header">
-            <h2 class="panel-title">Nhật ký thực thi</h2>
-            <span class="meta-text" id="logCount">0 sự kiện</span>
+            <h2 class="panel-title">Bảng vết thuật toán</h2>
+            <div class="panel-title-group">
+              <span class="meta-text" id="logCount">0 bước</span>
+              <button id="btnExportCsv" class="btn btn-ghost select-sm" type="button" title="Xuất bảng vết (.csv)" disabled>Xuất CSV</button>
+            </div>
           </div>
           <div class="log-list" id="traceLog" role="log" aria-live="polite">
-            <div class="log-empty">Chưa có sự kiện nào.</div>
+            <div class="log-empty">Chưa có dữ liệu.</div>
           </div>
         </section>
       </aside>
@@ -211,11 +214,11 @@
   <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
     <div class="modal-card modal-import-card">
       <div class="modal-header">
-        <h3 id="importTitle">Nhập đề Sudoku trực quan</h3>
+        <h3 id="importTitle">Nhập đề Sudoku 9×9</h3>
         <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Đóng">✕</button>
       </div>
       <div class="import-meta">
-        <span>Chọn ô rồi gõ 1–9 (0/Del để xóa, phím mũi tên để di chuyển)</span>
+        <span>Chọn ô · 1–9: nhập · 0/Del: xóa</span>
         <span class="meta-text" id="importSummary">0 gợi ý · 81 trống</span>
       </div>
       <div id="importGrid" class="import-grid" role="grid" aria-label="Bảng nhập đề Sudoku 9x9"></div>

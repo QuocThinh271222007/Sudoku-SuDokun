@@ -35,7 +35,7 @@ function renderImportGrid() {
   el.importSummary.textContent = `${givens} gợi ý · ${81 - givens} trống`;
 
   if (conflicts.size > 0) {
-    el.importError.textContent = `Phát hiện ${conflicts.size} ô trùng số cùng hàng, cột hoặc khối 3×3 (tô đỏ).`;
+    el.importError.textContent = `Xung đột tại ${conflicts.size} đỉnh.`;
     el.importError.classList.remove('hidden');
   } else {
     el.importError.textContent = '';

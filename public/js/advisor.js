@@ -25,8 +25,8 @@ function renderHintPanel() {
       const c = (st.vertex % 9) + 1;
       const reasonText =
         st.reason === 'naked_single'
-          ? 'Bắt buộc (còn 1 màu)'
-          : `DSATUR (còn ${st.candidateCount} màu: {${maskToArray(st.candidateMask).join(',')}})`;
+          ? 'Bắt buộc (1 màu)'
+          : `DSATUR (${st.candidateCount} màu: {${maskToArray(st.candidateMask).join(',')}})`;
       return `
         <button class="hint-item" type="button" data-hint-idx="${idx}">
           <span class="hint-step-num">B${idx + 1}</span>
@@ -47,33 +47,27 @@ export async function checkBoardSolvable() {
     renderBoard();
 
     if (!data.valid) {
-      setBanner(
-        'error',
-        `Trạng thái hiện tại có ${data.conflicts.length} ô xung đột (trùng màu cùng hàng/cột/khối).`
-      );
+      setBanner('error', `Xung đột tại ${data.conflicts.length} đỉnh.`);
       return;
     }
 
     if (!data.solvable) {
-      setBanner(
-        'error',
-        `Màn chơi hiện tại KHÔNG giải được (${data.elapsedMs.toFixed(2)} ms): có nước đi trước đó dẫn tới ngõ cụt. Hãy Hoàn tác hoặc sửa lại.`
-      );
+      setBanner('error', `Vô nghiệm (${data.elapsedMs.toFixed(2)} ms).`);
       return;
     }
 
     if (data.emptyCount === 0) {
-      setBanner('success', 'Bảng đã hoàn thành hợp lệ (81/81 đỉnh).');
+      setBanner('success', 'Hoàn thành 81/81 đỉnh.');
       return;
     }
 
-    const uniqText = data.unique ? 'nghiệm duy nhất' : 'có nhiều hơn 1 nghiệm';
+    const uniqText = data.unique ? 'nghiệm duy nhất' : 'nhiều nghiệm';
     setBanner(
       'success',
-      `Màn chơi hiện tại GIẢI ĐƯỢC (${uniqText}, còn ${data.emptyCount} ô trống · ${data.elapsedMs.toFixed(2)} ms).`
+      `Giải được · ${uniqText} · còn ${data.emptyCount} ô · ${data.elapsedMs.toFixed(2)} ms.`
     );
   } catch (err) {
-    setBanner('error', `Lỗi kiểm tra khả năng giải: ${err.message}`);
+    setBanner('error', `Lỗi kiểm tra: ${err.message}`);
   } finally {
     if (el.btnCheckSolvable) el.btnCheckSolvable.disabled = false;
   }
@@ -90,25 +84,19 @@ export async function requestNextHints(count = 3) {
 
     if (!data.valid) {
       clearHintPanel();
-      setBanner(
-        'error',
-        `Không thể gợi ý: bảng đang có ${data.conflicts.length} ô xung đột màu (tô đỏ).`
-      );
+      setBanner('error', `Xung đột tại ${data.conflicts.length} đỉnh.`);
       return;
     }
 
     if (!data.solvable) {
       clearHintPanel();
-      setBanner(
-        'warn',
-        'Không thể gợi ý: trạng thái hiện tại vô nghiệm do có ô điền sai trước đó. Hãy bấm Hoàn tác.'
-      );
+      setBanner('warn', 'Trạng thái hiện tại vô nghiệm.');
       return;
     }
 
     if (!data.steps || data.steps.length === 0) {
       clearHintPanel();
-      setBanner('success', 'Bảng đã điền đủ 81 ô.');
+      setBanner('success', 'Hoàn thành 81/81 đỉnh.');
       return;
     }
 
@@ -117,12 +105,9 @@ export async function requestNextHints(count = 3) {
     renderHintPanel();
     renderBoard();
     updateCellInspectorBar();
-    setBanner(
-      'info',
-      `Đã gợi ý ${data.steps.length} bước giải tiếp theo từ trạng thái hiện tại (${data.elapsedMs.toFixed(2)} ms). Nhấn "Áp dụng bước 1" hoặc chọn bước để xem.`
-    );
+    setBanner('info', `Gợi ý ${data.steps.length} bước tiếp theo (${data.elapsedMs.toFixed(2)} ms).`);
   } catch (err) {
-    setBanner('error', `Lỗi lấy gợi ý: ${err.message}`);
+    setBanner('error', `Lỗi gợi ý: ${err.message}`);
   } finally {
     if (el.btnHint) el.btnHint.disabled = false;
   }

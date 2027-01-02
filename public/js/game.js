@@ -100,9 +100,9 @@ export async function validateBoard(silent = false) {
       if (data.valid) {
         refreshConflicts();
         if (state.conflicts.length > 0) {
-          setBanner('error', `Bàn của bạn có ${state.conflicts.length} đỉnh trùng màu với đỉnh kề (ô màu đỏ).`);
+          setBanner('error', `Xung đột tại ${state.conflicts.length} đỉnh.`);
         } else if (!silent) {
-          setBanner('success', `Chưa có xung đột (${data.vertices} đỉnh, ${data.edges} cạnh).`);
+          setBanner('success', `Hợp lệ (${data.vertices} đỉnh · ${data.edges} cạnh).`);
         } else {
           setBanner(null, '');
         }
@@ -114,11 +114,11 @@ export async function validateBoard(silent = false) {
 
     if (!data.valid) {
       el.kpiStatus.textContent = 'XUNG ĐỘT';
-      setBanner('error', `Phát hiện xung đột tô màu tại ${data.conflicts.length} đỉnh (trùng màu cùng hàng/cột/khối).`);
+      setBanner('error', `Xung đột tại ${data.conflicts.length} đỉnh.`);
     } else {
       if (!state.stats) el.kpiStatus.textContent = 'HỢP LỆ';
       if (!silent) {
-        setBanner('success', `Bảng hợp lệ (${data.vertices} đỉnh, ${data.edges} cạnh, 0 xung đột).`);
+        setBanner('success', `Hợp lệ (${data.vertices} đỉnh · ${data.edges} cạnh).`);
       } else {
         setBanner(null, '');
       }
@@ -127,7 +127,7 @@ export async function validateBoard(silent = false) {
     updateCellInspectorBar();
     return data.valid;
   } catch (err) {
-    setBanner('error', `Lỗi kết nối backend: ${err.message}`);
+    setBanner('error', `Lỗi backend: ${err.message}`);
     return false;
   }
 }
@@ -142,8 +142,7 @@ function checkWin() {
   if (!state.gameMode || state.events.length > 0) return;
   if (state.currentGrid.includes(0) || state.conflicts.length > 0) return;
   stopTimer();
-  setBanner('success',
-    `Chúc mừng! 81 đỉnh đã được tô màu hợp lệ. Thời gian ${el.gameTimer.textContent}, ${state.errors} lỗi.`);
+  setBanner('success', `Hoàn thành 81/81 đỉnh · ${el.gameTimer.textContent} · ${state.errors} lỗi.`);
 }
 
 export function placeDigit(v, digit, countError) {
@@ -206,13 +205,13 @@ export async function newGame() {
   }
 
   el.btnNewGame.disabled = true;
-  setBanner('info', 'Đang sinh ván Sudoku mới (nghiệm duy nhất) từ C++…');
+  setBanner('info', 'Đang sinh ván mới…');
   try {
     const data = await fetchGenerate(level);
     loadGrid(data.grid, true, data.solution);
     setBanner(
       'success',
-      `Đã tạo ván mới (${data.givenCount} gợi ý · nghiệm duy nhất · ${data.elapsedMs.toFixed(2)} ms).`
+      `Ván mới: ${data.givenCount} gợi ý · nghiệm duy nhất · ${data.elapsedMs.toFixed(2)} ms.`
     );
   } catch {
     loadGrid(pickPuzzle(level), true);
