@@ -1,10 +1,54 @@
 import { ACTION_LABELS } from './constants.js';
-import { arePeers, NEIGHBORS, maskToArray, computeCandidateMask } from './graphMath.js';
+import {
+  N, BOX_ROWS, BOX_COLS, CELLS, NEIGHBORS, setSize, posOf, arePeers, maskToArray, computeCandidateMask,
+} from './graphMath.js';
 import { state, el, cellEls } from './state.js';
+
+// Đổi kích thước bảng: dựng lại lưới, bàn phím số và nhãn
+export function setBoardSize(n) {
+  if (n === N) return;
+  setSize(n);
+  state.selectedCell = null;
+
+  el.grid.innerHTML = '';
+  cellEls.length = 0;
+  el.grid.style.setProperty('--n', n);
+  el.grid.style.setProperty('--box-rows', BOX_ROWS);
+  el.grid.style.setProperty('--cell-font', { 3: '48px', 6: '28px', 9: '19px' }[n]);
+  el.grid.style.setProperty('--note-font', { 3: '18px', 6: '13px', 9: '9px' }[n]);
+  for (let v = 0; v < CELLS; v++) {
+    const r = Math.floor(v / n);
+    const c = v % n;
+    const classes = ['cell'];
+    if (c === n - 1) classes.push('edge-right');
+    else if (c % BOX_COLS === BOX_COLS - 1) classes.push('box-right');
+    if (r === n - 1) classes.push('edge-bottom');
+    else if (BOX_ROWS > 1 && r % BOX_ROWS === BOX_ROWS - 1) classes.push('box-bottom');
+
+    const cell = document.createElement('div');
+    cell.dataset.base = classes.join(' '); // renderBoard() đặt lại className từ đây
+    cell.className = cell.dataset.base;
+    cell.dataset.vertex = String(v);
+    cell.dataset.row = String(r);
+    cell.dataset.col = String(c);
+    cell.setAttribute('role', 'gridcell');
+    cell.tabIndex = 0;
+    el.grid.appendChild(cell);
+    cellEls.push(cell);
+  }
+
+  el.boardTitle.textContent = `Bảng ${n}×${n}`;
+  el.grid.setAttribute('aria-label', `Bảng Sudoku ${n}x${n}`);
+  el.brandMark.textContent = { 3: 'G₃', 6: 'G₆', 9: 'G₉' }[n];
+  document.querySelectorAll('.num-btn').forEach((btn) => {
+    btn.classList.toggle('hidden', Number(btn.dataset.digit) > n);
+  });
+  updateCellInspectorBar();
+}
 
 function cornerHtml(has) {
   let html = '<div class="candidates-grid">';
-  for (let d = 1; d <= 9; d++) html += `<span class="cand-dot">${has(d) ? d : ''}</span>`;
+  for (let d = 1; d <= N; d++) html += `<span class="cand-dot">${has(d) ? d : ''}</span>`;
   return html + '</div>';
 }
 
@@ -20,18 +64,16 @@ export function setBanner(type, message) {
 
 export function updateCellInspectorBar() {
   if (state.selectedCell === null) {
-    el.cellInspectorBar.innerHTML = '<span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>';
+    el.cellInspectorBar.innerHTML = `<span>Chọn một ô · nhập 1–${N} để điền · 0/Del để xóa</span>`;
     return;
   }
   const v = state.selectedCell;
-  const r = Math.floor(v / 9) + 1;
-  const c = (v % 9) + 1;
-  const box = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3) + 1;
+  const { r, c, box } = posOf(v);
   const val = state.currentGrid[v];
   const mask = computeCandidateMask(state.currentGrid, v);
   const cands = val === 0 ? maskToArray(mask) : [];
   const candText = val !== 0 ? `Màu=${val}` : `Ứng viên={${cands.join(',') || '∅'}}`;
-  el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=20</span><span>${candText}</span>`;
+  el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=${NEIGHBORS[v].length}</span><span>${candText}</span>`;
 }
 
 export function drawEdges(v) {
@@ -69,12 +111,12 @@ export function renderBoard(activeEv = null) {
   const activeVertex = activeEv ? activeEv.vertex : -1;
   const focusVertex = activeVertex >= 0 ? activeVertex : state.selectedCell;
 
-  for (let v = 0; v < 81; v++) {
+  for (let v = 0; v < CELLS; v++) {
     const cell = cellEls[v];
     const val = state.currentGrid[v];
     const isGiven = state.initialGrid[v] !== 0;
 
-    cell.className = 'cell';
+    cell.className = cell.dataset.base;
     if (isGiven) cell.classList.add('is-given');
     if (state.conflicts.includes(v)) cell.classList.add('is-conflict');
     if (state.selectedCell === v) cell.classList.add('is-selected');
@@ -153,18 +195,16 @@ export function renderStepInspector(ev) {
   if (ev.type === 'solved') {
     el.stepInspectorBody.innerHTML = `
       <div class="inspector-empty" style="color: var(--emerald); font-weight: 600;">
-        Đã tô màu hợp lệ toàn bộ 81 đỉnh sau ${ev.stepCount} bước (độ sâu ${ev.depth}).
+        Đã tô màu hợp lệ toàn bộ ${CELLS} đỉnh sau ${ev.stepCount} bước (độ sâu ${ev.depth}).
       </div>`;
     return;
   }
 
-  const r = Math.floor(ev.vertex / 9) + 1;
-  const c = (ev.vertex % 9) + 1;
-  const box = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3) + 1;
-  const sat = 9 - ev.candidateCount;
+  const { r, c, box } = posOf(ev.vertex);
+  const sat = N - ev.candidateCount;
 
   let chipsHtml = '';
-  for (let d = 1; d <= 9; d++) {
+  for (let d = 1; d <= N; d++) {
     const avail = Boolean(ev.candidateMask & (1 << d));
     const chosen = ev.type === 'assign' && ev.value === d;
     chipsHtml += `<span class="cand-chip ${avail ? 'is-avail' : ''} ${chosen ? 'is-chosen' : ''}">${d}</span>`;
@@ -182,7 +222,7 @@ export function renderStepInspector(ev) {
       </div>
       <div class="insp-metric">
         <div class="insp-metric-label">Bão hòa DSATUR</div>
-        <div class="insp-metric-val">${sat} / 9 (còn ${ev.candidateCount})</div>
+        <div class="insp-metric-val">${sat} / ${N} (còn ${ev.candidateCount})</div>
       </div>
       <div class="insp-metric">
         <div class="insp-metric-label">Màu (Giá trị)</div>
@@ -234,7 +274,7 @@ function createLogRow(ev, idx) {
   const row = document.createElement('div');
   row.className = 'log-row';
   row.dataset.cursor = String(idx);
-  const pos = ev.vertex >= 0 ? `H${Math.floor(ev.vertex / 9) + 1}C${(ev.vertex % 9) + 1}` : 'TẤT CẢ';
+  const pos = ev.vertex >= 0 ? `H${posOf(ev.vertex).r}C${posOf(ev.vertex).c}` : 'TẤT CẢ';
   const detail =
     ev.type === 'assign'
       ? `màu=${ev.value} · khả dụng={${maskToArray(ev.candidateMask).join(',')}}`

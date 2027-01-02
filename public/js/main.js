@@ -1,6 +1,6 @@
 import { PRESETS } from './constants.js';
-import { parseGridString } from './graphMath.js';
-import { state, el, cellEls } from './state.js';
+import { N, CELLS, parseGridString } from './graphMath.js';
+import { state, el } from './state.js';
 import { renderBoard } from './render.js';
 import {
   stopPlayback,
@@ -20,25 +20,12 @@ import {
   updateGameHud,
 } from './game.js';
 
-function initGridDOM() {
-  el.grid.innerHTML = '';
-  for (let v = 0; v < 81; v++) {
-    const r = Math.floor(v / 9);
-    const c = v % 9;
-    const cell = document.createElement('div');
-    cell.className = 'cell';
-    cell.dataset.vertex = String(v);
-    cell.dataset.row = String(r);
-    cell.dataset.col = String(c);
-    cell.setAttribute('role', 'gridcell');
-    cell.tabIndex = 0;
-    cell.addEventListener('click', () => selectCell(v));
-    el.grid.appendChild(cell);
-    cellEls.push(cell);
-  }
-}
-
 function bindEvents() {
+  el.grid.addEventListener('click', (e) => {
+    const cell = e.target.closest('.cell');
+    if (cell) selectCell(Number(cell.dataset.vertex));
+  });
+
   el.presetSelect.addEventListener('change', (e) => {
     const key = e.target.value;
     if (!key || !PRESETS[key]) return;
@@ -59,7 +46,7 @@ function bindEvents() {
     renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null));
 
   el.btnClear.addEventListener('click', () => {
-    loadGrid(new Array(81).fill(0), false);
+    loadGrid(new Array(CELLS).fill(0), false); // giữ kích thước bảng hiện tại
   });
 
   el.btnSolve.addEventListener('click', () => {
@@ -109,21 +96,21 @@ function bindEvents() {
     }
     if (state.selectedCell === null) return;
     const v = state.selectedCell;
-    const r = Math.floor(v / 9), c = v % 9;
-    if (e.key >= '1' && e.key <= '9') {
+    const r = Math.floor(v / N), c = v % N;
+    if (e.key >= '1' && e.key <= String(N)) {
       e.preventDefault();
       editSelectedCell(Number(e.key));
     } else if (e.key === '0' || e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       editSelectedCell(0);
     } else if (e.key === 'ArrowRight') {
-      e.preventDefault(); selectCell(r * 9 + (c + 1) % 9);
+      e.preventDefault(); selectCell(r * N + (c + 1) % N);
     } else if (e.key === 'ArrowLeft') {
-      e.preventDefault(); selectCell(r * 9 + (c + 8) % 9);
+      e.preventDefault(); selectCell(r * N + (c + N - 1) % N);
     } else if (e.key === 'ArrowDown') {
-      e.preventDefault(); selectCell(((r + 1) % 9) * 9 + c);
+      e.preventDefault(); selectCell(((r + 1) % N) * N + c);
     } else if (e.key === 'ArrowUp') {
-      e.preventDefault(); selectCell(((r + 8) % 9) * 9 + c);
+      e.preventDefault(); selectCell(((r + N - 1) % N) * N + c);
     }
   });
 
@@ -164,6 +151,5 @@ function bindEvents() {
   });
 }
 
-initGridDOM();
 bindEvents();
 loadGrid(parseGridString(PRESETS.easy).grid);

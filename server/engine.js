@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const readline = require('readline');
-const { BUILD_DIR, ENGINE_MISSING_MSG } = require('./config');
+const { BUILD_DIR, ENGINE_MISSING_MSG, SIZE_BY_CELLS } = require('./config');
 const { sendJson } = require('./httpUtils');
 
 function isExistingFile(filePath) {
@@ -40,7 +40,7 @@ function runEngineOnce(mode, grid) {
       return;
     }
 
-    const child = spawn(enginePath, [`--${mode}`], {
+    const child = spawn(enginePath, [`--${mode}`, `--size=${SIZE_BY_CELLS[grid.length]}`], {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
@@ -79,7 +79,7 @@ function handleStreamSolve(req, res, grid) {
     Connection: 'keep-alive',
   });
 
-  const child = spawn(enginePath, ['--stream'], {
+  const child = spawn(enginePath, ['--stream', `--size=${SIZE_BY_CELLS[grid.length]}`], {
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 

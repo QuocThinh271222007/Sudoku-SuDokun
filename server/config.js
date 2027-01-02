@@ -2,7 +2,11 @@ const path = require('path');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 
+// Số ô -> cạnh bảng: 3x3, 6x6, 9x9
+const SIZE_BY_CELLS = { 9: 3, 36: 6, 81: 9 };
+
 module.exports = {
+  SIZE_BY_CELLS,
   PORT: Number(process.env.PORT || 3000),
   HOST: process.env.HOST || '127.0.0.1',
   ROOT_DIR,

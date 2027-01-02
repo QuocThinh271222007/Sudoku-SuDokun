@@ -1,8 +1,10 @@
-import { NEIGHBORS, computeCandidateMask, popcount, pickPuzzle } from './graphMath.js';
+import { SIZE_BY_CELLS } from './constants.js';
+import { N, CELLS, NEIGHBORS, computeCandidateMask, popcount, pickPuzzle } from './graphMath.js';
 import { state, el } from './state.js';
 import { fetchValidate, fetchSolve } from './api.js';
 import {
   setBanner,
+  setBoardSize,
   updateCellInspectorBar,
   renderBoard,
   renderKPIs,
@@ -14,7 +16,7 @@ import { stopPlayback, resetTrace, updatePlaybackControls } from './playback.js'
 
 export function refreshConflicts() {
   const bad = [];
-  for (let v = 0; v < 81; v++) {
+  for (let v = 0; v < CELLS; v++) {
     const c = state.currentGrid[v];
     if (c && NEIGHBORS[v].some((u) => state.currentGrid[u] === c)) bad.push(v);
   }
@@ -63,10 +65,15 @@ export function updateGameHud() {
 }
 
 export function loadGrid(grid, asGame = true) {
+  if (state.streamAbort) state.streamAbort.abort(); // luồng cũ không được ghi vào bảng mới
+  setBoardSize(SIZE_BY_CELLS[grid.length]);
+  const given = grid.filter((x) => x !== 0).length;
+  el.boardSummary.textContent = `${given} gợi ý · ${CELLS - given} trống`;
+  setBanner(null, ''); // bỏ thông báo của ván trước
   state.initialGrid = [...grid];
   state.conflicts = [];
   state.solution = null;
-  state.notes = Array.from({ length: 81 }, () => new Set());
+  state.notes = Array.from({ length: CELLS }, () => new Set());
   state.undoStack = [];
   state.errors = 0;
   state.noteMode = false;
@@ -86,11 +93,13 @@ export function loadGrid(grid, asGame = true) {
 }
 
 export async function validateBoard(silent = false) {
+  const grid = state.initialGrid;
   try {
-    const data = await fetchValidate(state.initialGrid);
+    const data = await fetchValidate(grid);
+    if (state.initialGrid !== grid) return false; // đã nạp bảng khác trong lúc chờ
 
     state.conflicts = data.conflicts || [];
-    state.candidateMasks = data.candidateMasks || new Array(81).fill(0);
+    state.candidateMasks = data.candidateMasks || new Array(CELLS).fill(0);
     el.boardSummary.textContent = `${data.givenCount} gợi ý · ${data.emptyCount} trống`;
 
     if (state.gameMode && state.events.length === 0) {
@@ -140,7 +149,7 @@ function checkWin() {
   if (state.currentGrid.includes(0) || state.conflicts.length > 0) return;
   stopTimer();
   setBanner('success',
-    `Chúc mừng! 81 đỉnh đã được tô màu hợp lệ. Thời gian ${el.gameTimer.textContent}, ${state.errors} lỗi.`);
+    `Chúc mừng! ${CELLS} đỉnh đã được tô màu hợp lệ. Thời gian ${el.gameTimer.textContent}, ${state.errors} lỗi.`);
 }
 
 export function placeDigit(v, digit, countError) {
@@ -157,7 +166,7 @@ export function placeDigit(v, digit, countError) {
 }
 
 export function editSelectedCell(digit) {
-  if (state.isStreaming || state.selectedCell === null) return;
+  if (state.isStreaming || state.selectedCell === null || digit > N) return;
   const v = state.selectedCell;
 
   if (!state.gameMode) {
@@ -228,9 +237,11 @@ export function exitReplay() {
 
 export async function useHint() {
   if (!state.gameMode || state.events.length > 0 || state.isStreaming) return;
+  const grid = state.initialGrid;
   try {
     if (!state.solution) {
-      const d = await fetchSolve(state.initialGrid);
+      const d = await fetchSolve(grid);
+      if (state.initialGrid !== grid) return;
       if (!d.solved) { setBanner('warn', 'Đề này không có lời giải.'); return; }
       state.solution = d.finalGrid;
     }
@@ -238,8 +249,8 @@ export async function useHint() {
     setBanner('error', `Lỗi gợi ý: ${err.message}`);
     return;
   }
-  let best = -1, bestCnt = 10;
-  for (let v = 0; v < 81; v++) {
+  let best = -1, bestCnt = N + 1;
+  for (let v = 0; v < CELLS; v++) {
     if (state.currentGrid[v] !== 0) continue;
     const cnt = popcount(computeCandidateMask(state.currentGrid, v));
     if (cnt < bestCnt) { bestCnt = cnt; best = v; }

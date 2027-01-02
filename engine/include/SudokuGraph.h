@@ -7,20 +7,24 @@
 #include <string>
 #include <vector>
 
-// Mô hình hóa Sudoku 9x9 thành bài toán tô màu đồ thị:
-//   - Mỗi ô là một đỉnh (81 đỉnh), đỉnh id = hàng * 9 + cột.
-//   - Hai đỉnh kề nhau nếu cùng hàng, cùng cột hoặc cùng khối 3x3
-//     (mỗi đỉnh có bậc 20, đồ thị có 810 cạnh).
-//   - Mỗi chữ số 1..9 là một màu. Ô đã cho sẵn = đỉnh được tô màu trước.
-//   - Lời giải = một cách tô 9 màu hợp lệ (hai đỉnh kề khác màu).
+// Mô hình hóa Sudoku NxN (N = 3, 6 hoặc 9) thành bài toán tô màu đồ thị:
+//   - Mỗi ô là một đỉnh (N*N đỉnh), đỉnh id = hàng * N + cột.
+//   - Hai đỉnh kề nhau nếu cùng hàng, cùng cột hoặc cùng khối:
+//       N = 3: khối 1x3 (trùng với hàng), bậc 4,  9 đỉnh,  18 cạnh
+//       N = 6: khối 2x3,                  bậc 12, 36 đỉnh, 216 cạnh
+//       N = 9: khối 3x3,                  bậc 20, 81 đỉnh, 810 cạnh
+//   - Mỗi chữ số 1..N là một màu. Ô đã cho sẵn = đỉnh được tô màu trước.
+//   - Lời giải = một cách tô N màu hợp lệ (hai đỉnh kề khác màu).
 class SudokuGraph {
 public:
-    static constexpr int N    = 9;
-    static constexpr int BOX  = 3;
-    static constexpr int CELLS = N * N;
+    static constexpr int MAX_N = 9;
+    static bool isSupportedSize(int n) { return n == 3 || n == 6 || n == 9; }
 
-    // grid: 81 phần tử, 0 = ô trống, 1..9 = giá trị cho sẵn
-    explicit SudokuGraph(const std::vector<int>& grid);
+    // grid: n*n phần tử, 0 = ô trống, 1..n = giá trị cho sẵn; n là 3, 6 hoặc 9
+    explicit SudokuGraph(const std::vector<int>& grid, int n = 9);
+
+    int size() const { return N; }
+    int cells() const { return CELLS; }
 
     bool isValid() const;                      // các ô cho sẵn có mâu thuẫn không
     bool solve();                              // tô màu bằng quay lui + DSATUR
@@ -30,8 +34,8 @@ public:
     struct SolveEvent {
         long long seq;
         std::string type;      // "assign", "deadend", "unassign", "solved"
-        int vertex;            // 0..80, or -1 for "solved"
-        int value;             // 1..9 for "assign", 0 otherwise
+        int vertex;            // 0..N*N-1, or -1 for "solved"
+        int value;             // 1..N for "assign", 0 otherwise
         int prevValue;         // previous color on "unassign"
         int candidateMask;     // availableMask(v) at this step
         int candidateCount;    // popcount(candidateMask)
@@ -51,7 +55,7 @@ public:
         int maxDepth = 0;
         int givenCount = 0;
         int emptyCount = 0;
-        int vertices = CELLS;
+        int vertices = 0;
         int edges = 0;
         double elapsedMs = 0.0;
     };
@@ -65,10 +69,13 @@ public:
                         long long maxEvents = 50000);
 
 private:
+    int N;                       // cạnh bảng = số màu
+    int boxRows, boxCols;        // kích thước khối
+    int CELLS;                   // số đỉnh = N * N
     Graph g;
-    std::vector<int> color;      // color[v] = 0 (chưa tô) hoặc 1..9
-    // used[v][c] = số đỉnh kề của v đang mang màu c (c = 1..9)
-    std::vector<std::array<int, N + 1>> used;
+    std::vector<int> color;      // color[v] = 0 (chưa tô) hoặc 1..N
+    // used[v][c] = số đỉnh kề của v đang mang màu c (c = 1..N)
+    std::vector<std::array<int, MAX_N + 1>> used;
     long long stepCount = 0;
 
     void buildGraph();

@@ -1,7 +1,7 @@
 # ĐẶC TẢ KỸ THUẬT HỆ THỐNG: SUDOKU-SUDOKUN
 
 **Định danh gói:** `sudoku-graph-visualizer` (Phiên bản `1.0.0`, Giấy phép `MIT`)  
-**Phạm vi:** Hệ thống giải và trực quan hóa bài toán Sudoku 9×9 theo mô hình Tô màu đồ thị (*Graph Coloring*), sử dụng thuật toán Quay lui (*Backtracking*) kết hợp Heuristic **DSATUR** (*Degree of Saturation* / MRV).  
+**Phạm vi:** Hệ thống giải và trực quan hóa bài toán Sudoku 3×3, 6×6 và 9×9 theo mô hình Tô màu đồ thị (*Graph Coloring*), sử dụng thuật toán Quay lui (*Backtracking*) kết hợp Heuristic **DSATUR** (*Degree of Saturation* / MRV).  
 **Kiến trúc:** Đa tiến trình phân lớp (*Modular Hybrid Multi-Process*): Frontend SPA (ES Modules) + Node.js HTTP/SSE Gateway (CommonJS) + C++17 Native Engine.  
 **Nền tảng mục tiêu:** Windows (`win32`), Linux, macOS (`darwin`).
 
@@ -46,12 +46,12 @@ Sudoku-SuDokun/
 │   ├── index.html                # Cấu trúc DOM SPA (<script type="module" src="/js/main.js">)
 │   ├── styles.css                # Hệ thống biến CSS (Light/Dark Theme), bố cục lưới
 │   └── js/
-│       ├── main.js               # Khởi tạo lưới 81 ô và đăng ký sự kiện
+│       ├── main.js               # Đăng ký sự kiện và nạp bảng mặc định
 │       ├── state.js              # Trạng thái ứng dụng (state) và tham chiếu DOM (el, cellEls)
 │       ├── constants.js          # Bảng mẫu PRESETS và nhãn ACTION_LABELS
 │       ├── graphMath.js          # Hàm toán đồ thị thuần (arePeers, NEIGHBORS, bitmask, popcount)
 │       ├── api.js                # Giao tiếp HTTP JSON và đọc luồng SSE
-│       ├── render.js             # Cập nhật DOM lưới 9×9, SVG cạnh kề, KPI, biểu đồ, nhật ký
+│       ├── render.js             # Dựng và cập nhật DOM lưới N×N, SVG cạnh kề, KPI, biểu đồ, nhật ký
 │       ├── playback.js           # Điều khiển phát lại (Replay) và luồng trực tiếp (SSE)
 │       └── game.js               # Logic chế độ chơi (Timer, Undo, Notes, Hint, Snapshot)
 ├── scripts/
@@ -69,6 +69,17 @@ Sudoku-SuDokun/
 ## 2. Cơ sở toán học và phân tích độ phức tạp
 
 ### 2.1. Mô hình hóa Sudoku 9×9 thành bài toán tô màu đồ thị ($9$-Coloring)
+
+Hệ thống hỗ trợ ba cỡ bảng. Khối luôn có $N/3$ hàng × 3 cột:
+
+| Cấp độ | Bảng | Khối | Số màu | Đỉnh | Bậc | Cạnh |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Dễ | 3×3 | 1×3 (trùng với hàng) | 3 | 9 | 4 | 18 |
+| Bình thường | 6×6 | 2×3 | 6 | 36 | 12 | 216 |
+| Khó | 9×9 | 3×3 | 9 | 81 | 20 | 810 |
+
+Phần phân tích dưới đây và các con số 81, 810, 20, `1..9` trong báo cáo ứng với cỡ lớn nhất 9×9.
+
 - **Tập đỉnh $V$:** $|V| = 81$, đánh chỉ số $v \in \{0, 1, \dots, 80\}$.
   - Ánh xạ thuận từ hàng $r \in \{0..8\}$, cột $c \in \{0..8\}$: $v = 9r + c$.
   - Ánh xạ ngược từ $v$: $r = \lfloor v / 9 \rfloor$, $c = v \bmod 9$; chỉ số khối $3\times 3$ là $b = 3\lfloor r / 3 \rfloor + \lfloor c / 3 \rfloor$.
@@ -110,7 +121,7 @@ flowchart TB
         GW_IDX["index.js + config.js\n(HTTP Server & Cấu hình)"]
         GW_RT["routes.js\n(/api/health, /api/validate, /api/solve, /api/solve/stream)"]
         GW_ST["static.js\n(Kiểm soát Path Traversal)"]
-        GW_HTTP["httpUtils.js\n(Body <= 64KB, Validate 81 ints)"]
+        GW_HTTP["httpUtils.js\n(Body <= 64KB, Validate 9/36/81 ints)"]
         GW_ENG["engine.js\n(resolveEnginePath, runEngineOnce, handleStreamSolve)"]
         GW_IDX --> GW_RT
         GW_RT --> GW_ST
@@ -133,7 +144,7 @@ flowchart TB
 
     FE_API <-->|"HTTP JSON / SSE"| GW_RT
     FE_MAIN <-->|"HTTP GET /*"| GW_ST
-    GW_ENG <-->|"stdin (81 ints)\nstdout (JSON / NDJSON)"| CPP_API
+    GW_ENG <-->|"--size=N, stdin (N*N ints)\nstdout (JSON / NDJSON)"| CPP_API
     B_NODE -.->|"-Iengine/include"| BE_CPP
     B_MAKE -.->|"-Iengine/include"| BE_CPP
 ```
@@ -170,7 +181,7 @@ sequenceDiagram
     participant ENG as Engine Runner (server/engine.js)
     participant CPP as C++ Binary (--stream)
 
-    FE->>RT: POST /api/solve/stream { grid: [81 ints] }
+    FE->>RT: POST /api/solve/stream { grid: [N*N ints] }
     RT->>RT: readRequestBody(<= 64KB) + parseGridPayload()
     RT->>ENG: handleStreamSolve(req, res, grid)
     ENG->>ENG: resolveEnginePath()
@@ -242,7 +253,7 @@ stateDiagram-v2
   - `int size() const`, `const std::vector<int>& neighbors(int u) const`.
 
 ### 4.2. Lớp `SudokuGraph` (`engine/include/SudokuGraph.h`, `engine/src/SudokuGraph.cpp`)
-- **Hằng số:** `N = 9`, `BOX = 3`, `CELLS = 81`.
+- **Kích thước:** chọn khi khởi tạo `SudokuGraph(grid, n)`, `n` = 3, 6 hoặc 9 (mặc định 9); `boxRows = n/3`, `boxCols = 3`, `CELLS = n*n`.
 - **Trạng thái nội bộ:** `Graph g` (81 đỉnh, 810 cạnh); `std::vector<int> color` (`0..9`); `std::vector<std::array<int, 10>> used` (`used[v][c]` là số láng giềng của `v` mang màu `c`); `long long stepCount`.
 - **Phương thức chính:** `buildGraph()`, `assign(v, c)`, `unassign(v)`, `availableMask(v)`, `isValid()`, `conflictingVertices()`, `edgeCount()`, `pickVertex()` (DSATUR với Brian Kernighan `popcount`), `solve()`/`backtrack()`, `solveWithTrace(onEvent, stats, maxEvents = 50000)` đo thời gian bằng `std::chrono::steady_clock`.
 
@@ -269,12 +280,12 @@ stateDiagram-v2
 | `traceTruncated` | `bool` | `true` khi `totalEvents > maxEvents` |
 | `maxDepth` | `int` | Độ sâu đệ quy cực đại |
 | `givenCount`, `emptyCount` | `int` | Số ô cho sẵn và số ô trống ban đầu |
-| `vertices`, `edges` | `int` | `81` đỉnh, `810` cạnh |
+| `vertices`, `edges` | `int` | Số đỉnh và số cạnh theo cỡ bảng (9×9: `81`, `810`) |
 | `elapsedMs` | `double` | Thời gian thực thi (ms) |
 
 ### 4.3. Điểm vào IPC và CLI (`engine/src/api_main.cpp`, `engine/src/main.cpp`)
-- **`api_main.cpp`** (`build/sudoku_engine[.exe]`): Đọc 81 số nguyên `0..9` từ `stdin`. Tham số dòng lệnh: `--validate`, `--solve` (mặc định), `--stream` (NDJSON kèm `std::flush`), `--max-events=<N>` (mặc định `50000`). Lỗi đầu vào xuất JSON `{"error":...}` ra `stderr` và kết thúc với mã thoát `1`.
-- **`main.cpp`** (`sudoku[.exe]`): Đọc 81 số từ `stdin`, gọi `sudoku.solve()`, xuất lưới 9×9 và `So buoc to mau: <steps>` hoặc `"Khong co loi giai"`.
+- **`api_main.cpp`** (`build/sudoku_engine[.exe]`): Đọc N×N số nguyên `0..N` từ `stdin`. Tham số dòng lệnh: `--size=3|6|9` (mặc định `9`), `--validate`, `--solve` (mặc định), `--stream` (NDJSON kèm `std::flush`), `--max-events=<N>` (mặc định `50000`). Lỗi đầu vào xuất JSON `{"error":...}` ra `stderr` và kết thúc với mã thoát `1`.
+- **`main.cpp`** (`sudoku[.exe]`): Nhận tham số `[3|6|9]` (mặc định 9), đọc N×N số từ `stdin`, gọi `sudoku.solve()`, xuất lưới N×N và `So buoc to mau: <steps>` hoặc `"Khong co loi giai"`.
 
 ---
 
@@ -284,7 +295,7 @@ stateDiagram-v2
 | Mô-đun | Thành phần xuất (*Exports*) | Chức năng |
 | :--- | :--- | :--- |
 | `server/config.js` | `PORT`, `HOST`, `ROOT_DIR`, `BUILD_DIR`, `PUBLIC_DIR`, `MAX_BODY_BYTES`, `ENGINE_MISSING_MSG`, `MIME_TYPES` | Cấu hình tập trung |
-| `server/httpUtils.js` | `sendJson`, `readRequestBody`, `parseGridPayload` | Tuần tự hóa JSON, giới hạn body `<= 64 KB`, xác thực mảng 81 số nguyên `0..9` |
+| `server/httpUtils.js` | `sendJson`, `readRequestBody`, `parseGridPayload` | Tuần tự hóa JSON, giới hạn body `<= 64 KB`, xác thực mảng 9, 36 hoặc 81 số nguyên `0..N` |
 | `server/engine.js` | `isExistingFile`, `resolveEnginePath`, `runEngineOnce`, `handleStreamSolve` | Phân giải binary động theo request, điều khiển `child_process.spawn`, biến đổi NDJSON thành SSE qua `readline` (`crlfDelay: Infinity`), xử lý `SIGTERM` và `child.on('error')` |
 | `server/static.js` | `serveStatic` | Phục vụ tệp tĩnh trong `public/`, chặn Path Traversal (`403`) |
 | `server/routes.js` | `handleRequest` | Định tuyến REST/SSE và tệp tĩnh |
@@ -322,17 +333,17 @@ stateDiagram-v2
 | Mô-đun | Chức năng và ký hiệu chính |
 | :--- | :--- |
 | `public/js/constants.js` | 5 bảng mẫu `PRESETS` (`easy`, `medium`, `hard`, `minimal17`, `invalid`) và `ACTION_LABELS` |
-| `public/js/graphMath.js` | `arePeers`, `NEIGHBORS` (20 đỉnh kề/đỉnh), `maskToArray`, `computeCandidateMask`, `popcount`, `parseGridString`, `pickPuzzle` (hoán vị Fisher-Yates trên 9 màu) |
+| `public/js/graphMath.js` | `setSize` (đổi N), `posOf`, `arePeers`, `NEIGHBORS` (4, 12 hoặc 20 đỉnh kề/đỉnh), `maskToArray`, `computeCandidateMask`, `popcount`, `parseGridString`, `pickPuzzle` (hoán vị Fisher-Yates trên N màu; bảng 3×3 và 6×6 xáo thêm hàng, cột) |
 | `public/js/state.js` | Đối tượng `state`, tập tham chiếu DOM `el`, mảng phần tử ô `cellEls` |
 | `public/js/api.js` | `fetchValidate`, `fetchSolve`, `fetchSolveStream` (`ReadableStream` + `TextDecoder`) |
-| `public/js/render.js` | `setBanner`, `updateCellInspectorBar`, `drawEdges` (20 cạnh SVG neo góc trên-phải ô, không đè chữ số), `renderBoard`, `renderKPIs`, `renderStepInspector`, `renderDepthChart` (`<svg>` lấy mẫu 250 điểm), `renderTraceLog` (giới hạn 500 dòng DOM), `highlightCurrentLogRow` |
+| `public/js/render.js` | `setBoardSize` (dựng lưới N×N), `setBanner`, `updateCellInspectorBar`, `drawEdges` (các cạnh SVG neo góc trên-phải ô, không đè chữ số), `renderBoard`, `renderKPIs`, `renderStepInspector`, `renderDepthChart` (`<svg>` lấy mẫu 250 điểm), `renderTraceLog` (giới hạn 500 dòng DOM), `highlightCurrentLogRow` |
 | `public/js/playback.js` | `resultText`, `updatePlaybackControls`, `stopPlayback`, `resetTrace`, `applyCursor`, `startPlayback`, `runReplaySolve`, `runStreamSolve`, `scheduleStreamRender` (`requestAnimationFrame`) |
 | `public/js/game.js` | `refreshConflicts`, `startTimer`/`stopTimer`/`tickTimer`, `updateGameHud`, `loadGrid`, `validateBoard`, `selectCell`, `placeDigit`, `editSelectedCell`, `undo`, `newGame`, `snapshotPlayerBoard`, `exitReplay`, `useHint` |
-| `public/js/main.js` | `initGridDOM`, `bindEvents` (event delegation cho `traceLog`; phím tắt `1..9`, `0/Del/Backspace`, phím mũi tên modulo 9, `Ctrl/Cmd+Z`), nạp mặc định `PRESETS.easy` |
+| `public/js/main.js` | `bindEvents` (event delegation cho lưới và `traceLog`; phím tắt `1..N`, `0/Del/Backspace`, phím mũi tên modulo N, `Ctrl/Cmd+Z`), nạp mặc định `PRESETS.easy` |
 
 ### 7.2. Giao diện và tham số hiển thị (`public/index.html`, `public/styles.css`)
-- **Thanh công cụ hợp nhất:** Một bộ chọn duy nhất `#presetSelect` (`Dễ`, `Trung bình`, `Khó`, `Tối thiểu 17 ô`, `Mẫu xung đột`) kết hợp nút `Ván mới` (`#btnNewGame`), `Nhập`, `Xóa`; chế độ chạy `Phát lại | Trực tiếp`, nút `Giải` và chuyển đổi chủ đề `data-theme="light" | "dark"`.
-- **Hiển thị theo ngữ cảnh:** Tùy chọn `Đồ thị kề` (`#chkGraph`) đồng bộ cả nền 20 ô kề và 20 cạnh SVG neo góc trên-phải. Khi chơi hiển thị `#numpad` và `#gameBar`; khi phát lại/trực tiếp hiển thị `#playbackDeck` kèm nút `Về ván chơi` (`#btnBackToGame`) và ẩn vùng nhập số.
+- **Thanh công cụ hợp nhất:** Một bộ chọn duy nhất `#presetSelect` (`Dễ` 3×3, `Bình thường` 6×6, `Khó` 9×9, `Tối thiểu 17 ô`, `Mẫu xung đột`) kết hợp nút `Ván mới` (`#btnNewGame`), `Nhập`, `Xóa`; chế độ chạy `Phát lại | Trực tiếp`, nút `Giải` và chuyển đổi chủ đề `data-theme="light" | "dark"`.
+- **Hiển thị theo ngữ cảnh:** Tùy chọn `Đồ thị kề` (`#chkGraph`) đồng bộ cả nền các ô kề và các cạnh SVG neo góc trên-phải. Khi chơi hiển thị `#numpad` và `#gameBar`; khi phát lại/trực tiếp hiển thị `#playbackDeck` kèm nút `Về ván chơi` (`#btnBackToGame`) và ẩn vùng nhập số.
 - **Tốc độ phát lại:** `500ms` (0.25×), `180ms` (0.5×), `70ms` (1×), `25ms` (3×), `8ms` (10×), `1ms` (Tối đa).
 
 ---
@@ -342,7 +353,7 @@ stateDiagram-v2
 | Hạng mục | Cơ chế kỹ thuật | Vị trí cài đặt |
 | :--- | :--- | :--- |
 | Chống DoS kích thước body | Giới hạn `64 KB`, gọi `req.destroy()` khi vượt ngưỡng | `server/httpUtils.js` |
-| Xác thực dữ liệu đầu vào | Kiểm tra mảng đúng 81 số nguyên `0..9` tại Gateway và Engine | `server/httpUtils.js`, `engine/src/api_main.cpp` |
+| Xác thực dữ liệu đầu vào | Kiểm tra mảng đúng 9, 36 hoặc 81 số nguyên `0..N` tại Gateway và Engine | `server/httpUtils.js`, `engine/src/api_main.cpp` |
 | Chống Path Traversal | Ràng buộc `path.resolve(PUBLIC_DIR, relPath).startsWith(PUBLIC_DIR)` -> `403` | `server/static.js` |
 | Chống tiến trình mồ côi | Sự kiện `req 'close'` gửi `SIGTERM` tới tiến trình C++ | `server/engine.js` |
 | Bảo vệ luồng SSE | Sự kiện `child 'error'` phát `event: error` + `event: done` và đóng phản hồi | `server/engine.js` |

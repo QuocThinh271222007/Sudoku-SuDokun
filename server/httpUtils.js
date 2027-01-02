@@ -1,4 +1,4 @@
-const { MAX_BODY_BYTES } = require('./config');
+const { MAX_BODY_BYTES, SIZE_BY_CELLS } = require('./config');
 
 function sendJson(res, statusCode, payload) {
   const body = JSON.stringify(payload);
@@ -34,14 +34,15 @@ function parseGridPayload(rawBody) {
   } catch {
     return { error: 'Invalid JSON body' };
   }
-  if (!parsed || !Array.isArray(parsed.grid) || parsed.grid.length !== 81) {
-    return { error: 'Payload must contain "grid" as an array of 81 integers (0..9)' };
+  const size = parsed && Array.isArray(parsed.grid) ? SIZE_BY_CELLS[parsed.grid.length] : undefined;
+  if (!size) {
+    return { error: 'Payload must contain "grid" as an array of 9, 36 or 81 integers (0..N)' };
   }
-  const grid = new Array(81);
-  for (let i = 0; i < 81; i++) {
+  const grid = new Array(size * size);
+  for (let i = 0; i < grid.length; i++) {
     const val = Number(parsed.grid[i]);
-    if (!Number.isInteger(val) || val < 0 || val > 9) {
-      return { error: `Invalid cell value at index ${i}: must be integer 0..9` };
+    if (!Number.isInteger(val) || val < 0 || val > size) {
+      return { error: `Invalid cell value at index ${i}: must be integer 0..${size}` };
     }
     grid[i] = val;
   }

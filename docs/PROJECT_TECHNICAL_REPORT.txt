@@ -3,7 +3,7 @@ DAC TA KY THUAT HE THONG: SUDOKU-SUDOKUN
 ================================================================================
 
 Dinh danh goi     : sudoku-graph-visualizer (Phien ban 1.0.0, Giay phep MIT)
-Pham vi           : Giai va truc quan hoa Sudoku 9x9 theo mo hinh To mau do thi
+Pham vi           : Giai va truc quan hoa Sudoku 3x3, 6x6, 9x9 theo mo hinh To mau do thi
                     (Graph Coloring), Quay lui (Backtracking) + Heuristic DSATUR.
 Kien truc         : Modular Hybrid Multi-Process Architecture
                     (Frontend ES Modules + Node.js CommonJS + C++17 Engine)
@@ -48,12 +48,12 @@ Sudoku-SuDokun/
     index.html                  : Cau truc DOM SPA (<script type="module">)
     styles.css                  : Bien CSS Light/Dark Theme, bo cuc luoi
     js/
-      main.js                   : Khoi tao luoi 81 o va dang ky su kien
+      main.js                   : Dang ky su kien va nap bang mac dinh
       state.js                  : Trang thai ung dung (state) & DOM (el, cellEls)
       constants.js              : Bang mau PRESETS va ACTION_LABELS
       graphMath.js              : arePeers, NEIGHBORS, bitmask, popcount, pickPuzzle
       api.js                    : fetchValidate, fetchSolve, fetchSolveStream
-      render.js                 : Grid 9x9, SVG canh ke, KPI, Depth Chart, Log
+      render.js                 : Grid NxN, SVG canh ke, KPI, Depth Chart, Log
       playback.js               : Replay (applyCursor, startPlayback) & SSE
       game.js                   : Timer, Undo, Notes, Hint, Snapshot/ExitReplay
   scripts/build-engine.js       : Tang 3 - Bien dich C++17 thuan Node.js
@@ -65,6 +65,11 @@ Sudoku-SuDokun/
 ================================================================================
 2. CO SO TOAN HOC VA PHAN TICH DO PHUC TAP
 ================================================================================
+- Ba co bang (khoi luon co N/3 hang x 3 cot):
+  * De          3x3: khoi 1x3 (trung voi hang), 3 mau,  9 dinh, bac  4,  18 canh.
+  * Binh thuong 6x6: khoi 2x3,                  6 mau, 36 dinh, bac 12, 216 canh.
+  * Kho         9x9: khoi 3x3,                  9 mau, 81 dinh, bac 20, 810 canh.
+  Cac con so duoi day ung voi co lon nhat 9x9.
 - Tap dinh V: |V| = 81, chi so v in {0..80}; v = 9r + c; b = 3*floor(r/3) + floor(c/3).
 - Tap canh E: (u, v) in E <=> sameRow(u,v) OR sameCol(u,v) OR sameBox(u,v).
   * Do thi chinh quy bac 20: deg(v) = 20; tong so canh |E| = (81 * 20) / 2 = 810.
@@ -92,12 +97,12 @@ Sudoku-SuDokun/
   +-------------------------------------------------------------------------+
   | Tang 2: Node.js HTTP/SSE Gateway (server/ — CommonJS)                   |
   |  index.js + config.js -> routes.js -> static.js (Path Traversal Guard)  |
-  |                                    -> httpUtils.js (<=64KB, 81 ints)    |
+  |                                    -> httpUtils.js (<=64KB, N*N ints)   |
   |                                    -> engine.js (resolveEnginePath,     |
   |                                                  runEngineOnce, SSE)    |
   +-------------------------------------------------------------------------+
             |                                                ^
-            | stdin: 81 integers                             | stdout: JSON /
+            | stdin: N*N integers                            | stdout: JSON /
             v                                                | NDJSON + flush
   +-------------------------------------------------------------------------+
   | Tang 1: C++17 Core Engine (engine/)                                     |
@@ -143,14 +148,14 @@ Sudoku-SuDokun/
 - Graph (engine/include/Graph.h, engine/src/Graph.cpp):
   adj (danh sach ke), mat (ma tran ke n x n); addEdge O(1), hasEdge O(1).
 - SudokuGraph (engine/include/SudokuGraph.h, engine/src/SudokuGraph.cpp):
-  N=9, BOX=3, CELLS=81, 810 canh; color[81]; used[81][10]; stepCount.
+  N=3|6|9, khoi (N/3)x3, CELLS=N*N; color[CELLS]; used[CELLS][10]; stepCount.
   SolveEvent { seq, type, vertex, value, prevValue, candidateMask,
   candidateCount, depth, stepCount }.
   SolveStats { valid, solved, totalSteps, assignCount, unassignCount,
   deadEndCount, totalEvents, traceTruncated, maxDepth, givenCount,
   emptyCount, vertices, edges, elapsedMs }.
 - api_main.cpp: --validate | --solve | --stream (NDJSON + flush) | --max-events=N.
-- main.cpp: doc 81 so tu stdin, xuat ma tran 9x9 + So buoc to mau.
+- main.cpp: tham so [3|6|9] (mac dinh 9); doc N*N so tu stdin, xuat ma tran NxN + So buoc to mau.
 
 ================================================================================
 5. DAC TA TANG 2: NODE.JS HTTP/SSE GATEWAY (server/)
@@ -182,7 +187,7 @@ Sudoku-SuDokun/
                  popcount, parseGridString, pickPuzzle (Fisher-Yates).
 - state.js     : state, el, cellEls.
 - api.js       : fetchValidate, fetchSolve, fetchSolveStream.
-- render.js    : renderBoard, drawEdges (20 canh SVG neo goc tren-phai khong de so),
+- render.js    : renderBoard, drawEdges (cac canh SVG neo goc tren-phai khong de so),
                  renderKPIs, renderStepInspector, renderDepthChart (250 diem),
                  renderTraceLog (500 dong DOM).
 - UI ngu canh  : Gop #presetSelect + Van moi; 1 checkbox Do thi ke (#chkGraph);
@@ -196,7 +201,7 @@ Sudoku-SuDokun/
 ================================================================================
 8. AN TOAN HE THONG VA TOI UU HIEU NANG
 ================================================================================
-- Gioi han body 64 KB (server/httpUtils.js); kiem tra 81 so 0..9 (Node + C++).
+- Gioi han body 64 KB (server/httpUtils.js); kiem tra 9/36/81 so 0..N (Node + C++).
 - Chan Path Traversal (server/static.js -> 403).
 - Chan tien trinh mo coi: req 'close' -> SIGTERM; child 'error' -> SSE error.
 - Gioi han trace: maxEvents = 50000 (traceTruncated = true, tiep tuc giai).

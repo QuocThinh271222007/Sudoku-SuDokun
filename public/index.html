@@ -11,7 +11,7 @@
     <!-- Thanh điều khiển trên -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">G₉</div>
+        <div class="brand-mark" id="brandMark" aria-hidden="true">G₃</div>
         <div class="brand-text">
           <span class="brand-title">SuDokun</span>
           <span class="brand-sub">Tô màu đồ thị · DSATUR + Quay lui</span>
@@ -20,15 +20,15 @@
 
       <div class="toolbar">
         <select id="presetSelect" class="select-input" title="Chọn độ khó hoặc bảng mẫu" aria-label="Độ khó và bảng mẫu">
-          <option value="easy" selected>Dễ (30 ô)</option>
-          <option value="medium">Trung bình (26 ô)</option>
-          <option value="hard">Khó (22 ô)</option>
-          <option value="minimal17">Tối thiểu 17 ô</option>
-          <option value="invalid">Mẫu xung đột</option>
+          <option value="easy" selected>Dễ · 3×3 (3 ô)</option>
+          <option value="medium">Bình thường · 6×6 (14 ô)</option>
+          <option value="hard">Khó · 9×9 (21 ô)</option>
+          <option value="minimal17">Tối thiểu 17 ô · 9×9</option>
+          <option value="invalid">Mẫu xung đột · 9×9</option>
         </select>
 
         <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới theo mức đã chọn">Ván mới</button>
-        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập</button>
+        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 9, 36 hoặc 81 ký tự">Nhập</button>
         <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng để tự soạn đề">Xóa</button>
 
         <div class="divider-v"></div>
@@ -52,8 +52,8 @@
       <section class="panel board-panel">
         <div class="panel-header">
           <div class="panel-title-group">
-            <h2 class="panel-title">Bảng 9×9</h2>
-            <span class="meta-text" id="boardSummary">0 gợi ý · 81 trống</span>
+            <h2 class="panel-title" id="boardTitle">Bảng 3×3</h2>
+            <span class="meta-text" id="boardSummary">0 gợi ý · 9 trống</span>
           </div>
           <div class="panel-toggles">
             <label class="toggle-chip">
@@ -69,11 +69,11 @@
 
         <div class="board-stage">
           <div class="board-wrap">
-            <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Bảng Sudoku 9x9"></div>
+            <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Bảng Sudoku 3x3"></div>
             <svg id="graphOverlay" class="graph-overlay" aria-hidden="true"></svg>
           </div>
           <div class="cell-inspector-bar" id="cellInspectorBar">
-            <span>Chọn một ô · nhập 1–9 để điền · 0/Del để xóa</span>
+            <span>Chọn một ô · nhập 1–3 để điền · 0/Del để xóa</span>
           </div>
         </div>
 
@@ -198,10 +198,10 @@
   <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 id="importTitle">Nhập bảng Sudoku 9×9</h3>
+        <h3 id="importTitle">Nhập bảng Sudoku</h3>
         <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Đóng">✕</button>
       </div>
-      <p class="modal-desc">Dán 81 ký tự (<code>0</code> hoặc <code>.</code> cho ô trống, <code>1–9</code> cho số gợi ý) hoặc 81 số cách nhau bởi khoảng trắng.</p>
+      <p class="modal-desc">Dán 9 (bảng 3×3), 36 (6×6) hoặc 81 (9×9) ký tự: <code>0</code> hoặc <code>.</code> cho ô trống, <code>1–N</code> cho số gợi ý. Có thể cách nhau bởi khoảng trắng.</p>
       <textarea id="importTextarea" class="import-textarea" rows="4" placeholder="530070000600195000098000060800060003400803001700020006060000280000419005000080079"></textarea>
       <div id="importError" class="import-error hidden"></div>
       <div class="modal-actions">

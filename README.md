@@ -1,10 +1,20 @@
 # Sudoku-SuDokun — Giải Sudoku bằng thuật toán tô màu đồ thị
 
-Đồ án môn Lý thuyết đồ thị: giải Sudoku 9×9 bằng cách đưa về bài toán **tô màu đồ thị**, dùng **quay lui (backtracking)** kết hợp heuristic **DSATUR**. Lõi thuật toán viết bằng C++17; kèm một web app (Node.js) để trực quan hóa quá trình tô màu từng bước.
+Đồ án môn Lý thuyết đồ thị: giải Sudoku 3×3, 6×6 và 9×9 bằng cách đưa về bài toán **tô màu đồ thị**, dùng **quay lui (backtracking)** kết hợp heuristic **DSATUR**. Lõi thuật toán viết bằng C++17; kèm một web app (Node.js) để trực quan hóa quá trình tô màu từng bước.
 
 ![Giao diện web đang phát lại quá trình tô màu DSATUR](docs/images/demo-solving.png)
 
+## Cấp độ
+
+| Cấp độ | Bảng | Khối | Số màu | Đỉnh | Bậc mỗi đỉnh | Cạnh |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Dễ | 3×3 | 1×3 (trùng với hàng) | 3 | 9 | 4 | 18 |
+| Bình thường | 6×6 | 2×3 | 6 | 36 | 12 | 216 |
+| Khó | 9×9 | 3×3 | 9 | 81 | 20 | 810 |
+
 ## Ý tưởng
+
+Bảng dưới mô tả cho cỡ 9×9; các cỡ khác làm tương tự với `N` màu.
 
 | Sudoku | Đồ thị |
 | :--- | :--- |
@@ -20,9 +30,9 @@
 2. Chọn đỉnh chưa tô có **độ bão hòa lớn nhất**, tức là còn ít màu khả dụng nhất (DSATUR).
 3. Lần lượt thử từng màu khả dụng cho đỉnh đó rồi đệ quy.
 4. Nếu gặp đỉnh không còn màu nào thì **quay lui**: xóa màu vừa tô và thử màu tiếp theo.
-5. Dừng khi cả 81 đỉnh đã được tô.
+5. Dừng khi mọi đỉnh đã được tô.
 
-Mỗi đỉnh lưu `used[v][c]` = số láng giềng đang mang màu `c`, nên tô và xóa màu chỉ tốn O(20), còn lấy tập màu khả dụng tốn O(9).
+Mỗi đỉnh lưu `used[v][c]` = số láng giềng đang mang màu `c`, nên tô và xóa màu chỉ tốn O(bậc của đỉnh), tối đa 20, còn lấy tập màu khả dụng tốn O(N).
 
 ## Cấu trúc thư mục
 
@@ -30,18 +40,18 @@ Mỗi đỉnh lưu `used[v][c]` = số láng giềng đang mang màu `c`, nên t
 engine/
   include/
     Graph.h                Đồ thị vô hướng (danh sách kề + ma trận kề)
-    SudokuGraph.h          Khai báo mô hình Sudoku 81 đỉnh/810 cạnh, DSATUR + quay lui
+    SudokuGraph.h          Khai báo mô hình Sudoku N×N (N = 3, 6, 9), DSATUR + quay lui
   src/
     Graph.cpp              Cài đặt Graph
     SudokuGraph.cpp        Cài đặt DSATUR + quay lui + ghi vết từng bước
-    main.cpp               Chương trình dòng lệnh: đọc 81 số, in lời giải
+    main.cpp               Chương trình dòng lệnh: đọc N×N số, in lời giải
     api_main.cpp           Engine cho web server (--validate, --solve, --stream)
 server/
   index.js                 Khởi chạy HTTP server Node.js
   config.js                Cấu hình cổng, thư mục, MIME types
   routes.js                Điều hướng REST API (/api/*) & static fallback
   engine.js                Tìm binary C++ đa nền tảng & chạy IPC/SSE
-  httpUtils.js             Đọc body (<= 64KB), validate payload 81 số, sendJson
+  httpUtils.js             Đọc body (<= 64KB), validate payload 9/36/81 số, sendJson
   static.js                Phục vụ tệp tĩnh trong public/ (chống Path Traversal)
 public/
   index.html               Giao diện web SPA
@@ -52,7 +62,7 @@ public/
     constants.js           Bảng mẫu PRESETS & nhãn sự kiện
     graphMath.js           Hàm toán đồ thị (đỉnh kề, bitmask, popcount, parse, tạo đề)
     api.js                 Gọi REST API & đọc luồng SSE
-    render.js              Vẽ bảng 9×9, cạnh SVG, KPI, biểu đồ độ sâu & nhật ký
+    render.js              Dựng và vẽ bảng N×N, cạnh SVG, KPI, biểu đồ độ sâu & nhật ký
     playback.js            Điều khiển phát lại (Replay) & Streaming SSE
     game.js                Chế độ chơi (Timer, Undo, Ghi chú, Gợi ý, kiểm tra thắng)
 scripts/build-engine.js    Script build engine đa nền tảng không cần make
@@ -84,7 +94,7 @@ g++ -std=c++17 -O2 -Iengine/include engine/src/Graph.cpp engine/src/SudokuGraph.
 
 ### 2. Chạy bản dòng lệnh
 
-Nhập 81 số theo thứ tự từng hàng, `0` là ô trống:
+Cú pháp `./sudoku [3|6|9]`, mặc định là 9. Nhập N×N số theo thứ tự từng hàng, `0` là ô trống:
 
 ```bash
 echo "5 3 0 0 7 0 0 0 0 6 0 0 1 9 5 0 0 0 0 9 8 0 0 0 0 6 0 8 0 0 0 6 0 0 0 3 4 0 0 8 0 3 0 0 1 7 0 0 0 2 0 0 0 6 0 6 0 0 0 0 2 8 0 0 0 0 4 1 9 0 0 5 0 0 0 0 8 0 0 7 9" | ./sudoku
@@ -103,6 +113,12 @@ Kết quả:
 2 8 7 4 1 9 6 3 5
 3 4 5 2 8 6 1 7 9
 So buoc to mau: 51
+```
+
+Bảng 3×3:
+
+```bash
+echo "0 0 3 2 3 0 0 0 0" | ./sudoku 3
 ```
 
 ### 3. Chạy web demo
@@ -130,7 +146,7 @@ API:
 | `POST` | `/api/solve` | Giải và trả về kết quả + thống kê |
 | `POST` | `/api/solve/stream` | Giải và stream từng bước tô màu (SSE) |
 
-Body của các lệnh `POST`: `{ "grid": [81 số, 0 = ô trống] }`.
+Body của các lệnh `POST`: `{ "grid": [9, 36 hoặc 81 số, 0 = ô trống] }`. Kích thước bảng được suy ra từ số phần tử.
 
 ## Tài liệu
 
