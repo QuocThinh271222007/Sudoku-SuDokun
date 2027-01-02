@@ -31,11 +31,15 @@ engine/
   include/
     Graph.h                Đồ thị vô hướng (danh sách kề + ma trận kề)
     SudokuGraph.h          Khai báo mô hình Sudoku 81 đỉnh/810 cạnh, DSATUR + quay lui
+    SudokuGenerator.h      Sinh bảng Sudoku ngẫu nhiên có nghiệm duy nhất
+    SudokuAdvisor.h        Kiểm tra khả năng giải & gợi ý các bước giải tiếp theo
   src/
     Graph.cpp              Cài đặt Graph
     SudokuGraph.cpp        Cài đặt DSATUR + quay lui + ghi vết từng bước
+    SudokuGenerator.cpp    Cài đặt sinh bảng ngẫu nhiên & đếm nghiệm (uniqueness)
+    SudokuAdvisor.cpp      Cài đặt kiểm tra giải được & gợi ý nhiều bước DSATUR/MRV
     main.cpp               Chương trình dòng lệnh: đọc 81 số, in lời giải
-    api_main.cpp           Engine cho web server (--validate, --solve, --stream)
+    api_main.cpp           Engine cho web server (--generate, --check-solvable, --hint, --validate, --solve, --stream)
 server/
   index.js                 Khởi chạy HTTP server Node.js
   config.js                Cấu hình cổng, thư mục, MIME types
@@ -54,7 +58,9 @@ public/
     api.js                 Gọi REST API & đọc luồng SSE
     render.js              Vẽ bảng 9×9, cạnh SVG, KPI, biểu đồ độ sâu & nhật ký
     playback.js            Điều khiển phát lại (Replay) & Streaming SSE
-    game.js                Chế độ chơi (Timer, Undo, Ghi chú, Gợi ý, kiểm tra thắng)
+    game.js                Chế độ chơi (Timer, Undo, Ghi chú, tạo ván mới, kiểm tra thắng)
+    advisor.js             Kiểm tra màn chơi hiện tại có giải được không & gợi ý nhiều bước
+    importModal.js         Hộp thoại nhập đề trực quan trên bảng 9×9 trống
 scripts/build-engine.js    Script build engine đa nền tảng không cần make
 Makefile                   Build bằng make
 docs/                      Báo cáo kỹ thuật chi tiết
@@ -126,6 +132,9 @@ API:
 | Phương thức | Đường dẫn | Mô tả |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Kiểm tra engine đã sẵn sàng |
+| `POST` | `/api/generate` | Sinh ván Sudoku mới ngẫu nhiên có nghiệm duy nhất (`{ difficulty }`) |
+| `POST` | `/api/check-solvable` | Kiểm tra trạng thái bảng hiện tại có còn giải được không (không lộ đáp án) |
+| `POST` | `/api/hint` | Gợi ý `count` bước giải tiếp theo từ trạng thái hiện tại (`{ grid, count }`) |
 | `POST` | `/api/validate` | Kiểm tra đề có mâu thuẫn không |
 | `POST` | `/api/solve` | Giải và trả về kết quả + thống kê |
 | `POST` | `/api/solve/stream` | Giải và stream từng bước tô màu (SSE) |

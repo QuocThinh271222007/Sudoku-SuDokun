@@ -32,10 +32,14 @@ Sudoku-SuDokun/
     include/
       Graph.h                   : Khai bao lop Graph (adj, mat)
       SudokuGraph.h             : Khai bao SudokuGraph, SolveEvent, SolveStats
+      SudokuGenerator.h         : Khai bao SudokuGenerator (sinh de nghiem duy nhat)
+      SudokuAdvisor.h           : Khai bao SudokuAdvisor (kiem tra giai & goi y)
     src/
       Graph.cpp                 : Cai dat Graph
       SudokuGraph.cpp           : Cai dat do thi Sudoku, DSATUR, Backtracking
-      api_main.cpp              : Diem vao IPC (--validate/--solve/--stream)
+      SudokuGenerator.cpp       : Sinh bang ngau nhien + countSolutions
+      SudokuAdvisor.cpp         : Kiem tra giai duoc & goi y nhieu buoc
+      api_main.cpp              : Diem vao IPC (--generate/--check-solvable/--hint/--validate/--solve/--stream)
       main.cpp                  : Diem vao CLI doc lap (stdin -> stdout)
   server/                       : Tang 2 - Node.js HTTP/SSE Gateway
     index.js                    : Khoi tao HTTP server va lang nghe HOST:PORT
@@ -55,7 +59,9 @@ Sudoku-SuDokun/
       api.js                    : fetchValidate, fetchSolve, fetchSolveStream
       render.js                 : Grid 9x9, SVG canh ke, KPI, Depth Chart, Log
       playback.js               : Replay (applyCursor, startPlayback) & SSE
-      game.js                   : Timer, Undo, Notes, Hint, Snapshot/ExitReplay
+      game.js                   : Timer, Undo, Notes, tao van moi, Snapshot
+      advisor.js                : Kiem tra kha nang giai & goi y nhieu buoc
+      importModal.js            : Hop thoai nhap de truc quan bang 9x9 trong
   scripts/build-engine.js       : Tang 3 - Bien dich C++17 thuan Node.js
   Makefile                      : Tang 3 - GNU Make (OS=Windows_NT)
   package.json                  : main: server/index.js; scripts: build:engine, start
@@ -160,7 +166,8 @@ Sudoku-SuDokun/
 - server/engine.js    : isExistingFile, resolveEnginePath, runEngineOnce,
                         handleStreamSolve (SSE, readline, SIGTERM, child error).
 - server/static.js    : serveStatic (chan Path Traversal -> 403).
-- server/routes.js    : GET /api/health, POST /api/validate, POST /api/solve,
+- server/routes.js    : GET /api/health, POST /api/generate, POST /api/check-solvable,
+                        POST /api/hint, POST /api/validate, POST /api/solve,
                         POST /api/solve/stream, GET /*, 405 Method Not Allowed.
 - server/index.js     : http.createServer(handleRequest); tu dong tang cong (+20)
                         khi EADDRINUSE neu khong dat bien moi truong PORT.

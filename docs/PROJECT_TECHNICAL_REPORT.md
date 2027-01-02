@@ -29,11 +29,15 @@ Sudoku-SuDokun/
 ├── engine/                       # Tầng 1: Lõi tính toán C++17
 │   ├── include/
 │   │   ├── Graph.h               # Khai báo lớp Graph (adj, mat)
-│   │   └── SudokuGraph.h         # Khai báo SudokuGraph, SolveEvent, SolveStats
+│   │   ├── SudokuGraph.h         # Khai báo SudokuGraph, SolveEvent, SolveStats
+│   │   ├── SudokuGenerator.h     # Khai báo SudokuGenerator (sinh đề nghiệm duy nhất)
+│   │   └── SudokuAdvisor.h       # Khai báo SudokuAdvisor (kiểm tra giải & gợi ý nhiều bước)
 │   └── src/
 │       ├── Graph.cpp             # Cài đặt Graph
 │       ├── SudokuGraph.cpp       # Cài đặt đồ thị Sudoku, DSATUR, Backtracking, Trace
-│       ├── api_main.cpp          # Điểm vào IPC (--validate, --solve, --stream, --max-events)
+│       ├── SudokuGenerator.cpp   # Sinh bảng ngẫu nhiên + đếm nghiệm (countSolutions)
+│       ├── SudokuAdvisor.cpp     # Kiểm tra khả năng giải & gợi ý bước tiếp DSATUR/MRV
+│       ├── api_main.cpp          # Điểm vào IPC (--generate, --check-solvable, --hint, --validate, --solve, --stream)
 │       └── main.cpp              # Điểm vào CLI độc lập (stdin -> stdout)
 ├── server/                       # Tầng 2: Node.js HTTP/SSE Gateway
 │   ├── index.js                  # Khởi tạo HTTP server và lắng nghe HOST:PORT
@@ -53,7 +57,9 @@ Sudoku-SuDokun/
 │       ├── api.js                # Giao tiếp HTTP JSON và đọc luồng SSE
 │       ├── render.js             # Cập nhật DOM lưới 9×9, SVG cạnh kề, KPI, biểu đồ, nhật ký
 │       ├── playback.js           # Điều khiển phát lại (Replay) và luồng trực tiếp (SSE)
-│       └── game.js               # Logic chế độ chơi (Timer, Undo, Notes, Hint, Snapshot)
+│       ├── game.js               # Logic chế độ chơi (Timer, Undo, Notes, tạo ván mới, Snapshot)
+│       ├── advisor.js            # Kiểm tra màn chơi giải được không & gợi ý nhiều bước tiếp theo
+│       └── importModal.js        # Hộp thoại nhập đề trực quan bằng bảng Sudoku 9×9 trống
 ├── scripts/
 │   └── build-engine.js           # Tầng 3: Script biên dịch C++17 đa nền tảng thuần Node.js
 ├── Makefile                      # Tầng 3: Cấu hình GNU Make đa nền tảng (OS=Windows_NT)
@@ -272,8 +278,16 @@ stateDiagram-v2
 | `vertices`, `edges` | `int` | `81` đỉnh, `810` cạnh |
 | `elapsedMs` | `double` | Thời gian thực thi (ms) |
 
-### 4.3. Điểm vào IPC và CLI (`engine/src/api_main.cpp`, `engine/src/main.cpp`)
-- **`api_main.cpp`** (`build/sudoku_engine[.exe]`): Đọc 81 số nguyên `0..9` từ `stdin`. Tham số dòng lệnh: `--validate`, `--solve` (mặc định), `--stream` (NDJSON kèm `std::flush`), `--max-events=<N>` (mặc định `50000`). Lỗi đầu vào xuất JSON `{"error":...}` ra `stderr` và kết thúc với mã thoát `1`.
+### 4.3. Mô-đun `SudokuGenerator` và `SudokuAdvisor`
+- **`SudokuGenerator`** (`engine/include/SudokuGenerator.h`, `engine/src/SudokuGenerator.cpp`):
+  - `countSolutions(grid, limit = 2)`: đếm số nghiệm bằng DSATUR backtracking, dừng sớm khi đạt `limit` để kiểm chứng tính duy nhất.
+  - `generate(difficulty)`: sinh bảng đầy ngẫu nhiên (`std::mt19937`), xáo trộn thứ tự đục lỗ theo mức (`easy`: 36 ô, `medium`: 30 ô, `hard`: 25 ô, `expert`/`minimal17`: 22 ô) với ràng buộc `countSolutions(puzzle, 2) == 1`.
+- **`SudokuAdvisor`** (`engine/include/SudokuAdvisor.h`, `engine/src/SudokuAdvisor.cpp`):
+  - `checkSolvable(grid)`: kiểm tra xung đột cục bộ, khả năng giải (`solvable`) và tính duy nhất (`unique`) trên trạng thái hiện tại mà không xuất nghiệm.
+  - `suggestNextSteps(grid, maxSteps = 3)`: giải trên trạng thái hiện tại, mô phỏng tuần tự tối đa `maxSteps` bước tiếp theo theo DSATUR/MRV kèm phân loại lý do (`naked_single` khi còn 1 màu, `dsatur_mrv` khi còn $\ge 2$ màu).
+
+### 4.4. Điểm vào IPC và CLI (`engine/src/api_main.cpp`, `engine/src/main.cpp`)
+- **`api_main.cpp`** (`build/sudoku_engine[.exe]`): Hỗ trợ `--generate=<difficulty>`, `--check-solvable`, `--hint=<count>`, `--validate`, `--solve` (mặc định), `--stream` (NDJSON kèm `std::flush`), `--max-events=<N>` (mặc định `50000`). Ngoại trừ `--generate`, các chế độ khác đọc 81 số nguyên `0..9` từ `stdin`; lỗi đầu vào xuất JSON `{"error":...}` ra `stderr` và thoát mã `1`.
 - **`main.cpp`** (`sudoku[.exe]`): Đọc 81 số từ `stdin`, gọi `sudoku.solve()`, xuất lưới 9×9 và `So buoc to mau: <steps>` hoặc `"Khong co loi giai"`.
 
 ---
@@ -294,6 +308,9 @@ stateDiagram-v2
 | Phương thức | Đường dẫn | Mã HTTP | Phản hồi |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | `200` | `{ ok, engine, platform, enginePath }` |
+| `POST` | `/api/generate` | `200` / `400` / `500` | `{ difficulty, grid, solution, givenCount, emptyCount, unique, elapsedMs }` |
+| `POST` | `/api/check-solvable` | `200` / `400` / `500` | `{ valid, solvable, unique, conflicts, givenCount, emptyCount, elapsedMs }` |
+| `POST` | `/api/hint` | `200` / `400` / `500` | `{ valid, solvable, conflicts, steps: [{ vertex, value, candidateMask, candidateCount, reason }], elapsedMs }` |
 | `POST` | `/api/validate` | `200` / `400` / `500` | `{ valid, conflicts, candidateMasks, givenCount, emptyCount, vertices, edges }` |
 | `POST` | `/api/solve` | `200` / `400` / `500` | `{ valid, conflicts, solved, initialGrid, finalGrid, stats, events }` |
 | `POST` | `/api/solve/stream` | `200` (SSE) / `400` / `500` | Các sự kiện SSE: `meta`, `step`, `summary`, `error`, `done` |
@@ -324,11 +341,13 @@ stateDiagram-v2
 | `public/js/constants.js` | 5 bảng mẫu `PRESETS` (`easy`, `medium`, `hard`, `minimal17`, `invalid`) và `ACTION_LABELS` |
 | `public/js/graphMath.js` | `arePeers`, `NEIGHBORS` (20 đỉnh kề/đỉnh), `maskToArray`, `computeCandidateMask`, `popcount`, `parseGridString`, `pickPuzzle` (hoán vị Fisher-Yates trên 9 màu) |
 | `public/js/state.js` | Đối tượng `state`, tập tham chiếu DOM `el`, mảng phần tử ô `cellEls` |
-| `public/js/api.js` | `fetchValidate`, `fetchSolve`, `fetchSolveStream` (`ReadableStream` + `TextDecoder`) |
+| `public/js/api.js` | `fetchGenerate`, `fetchCheckSolvable`, `fetchHints`, `fetchValidate`, `fetchSolve`, `fetchSolveStream` (`ReadableStream` + `TextDecoder`) |
 | `public/js/render.js` | `setBanner`, `updateCellInspectorBar`, `drawEdges` (20 cạnh SVG neo góc trên-phải ô, không đè chữ số), `renderBoard`, `renderKPIs`, `renderStepInspector`, `renderDepthChart` (`<svg>` lấy mẫu 250 điểm), `renderTraceLog` (giới hạn 500 dòng DOM), `highlightCurrentLogRow` |
 | `public/js/playback.js` | `resultText`, `updatePlaybackControls`, `stopPlayback`, `resetTrace`, `applyCursor`, `startPlayback`, `runReplaySolve`, `runStreamSolve`, `scheduleStreamRender` (`requestAnimationFrame`) |
-| `public/js/game.js` | `refreshConflicts`, `startTimer`/`stopTimer`/`tickTimer`, `updateGameHud`, `loadGrid`, `validateBoard`, `selectCell`, `placeDigit`, `editSelectedCell`, `undo`, `newGame`, `snapshotPlayerBoard`, `exitReplay`, `useHint` |
-| `public/js/main.js` | `initGridDOM`, `bindEvents` (event delegation cho `traceLog`; phím tắt `1..9`, `0/Del/Backspace`, phím mũi tên modulo 9, `Ctrl/Cmd+Z`), nạp mặc định `PRESETS.easy` |
+| `public/js/game.js` | `refreshConflicts`, `startTimer`/`stopTimer`/`tickTimer`, `updateGameHud`, `loadGrid`, `validateBoard`, `selectCell`, `placeDigit`, `editSelectedCell`, `undo`, `newGame` (gọi `/api/generate`), `snapshotPlayerBoard`, `exitReplay` |
+| `public/js/advisor.js` | `checkBoardSolvable`, `requestNextHints`, `focusHintStep`, `applyTopHint`, `clearHintPanel` |
+| `public/js/importModal.js` | `initImportModal`, `openImportModal`, `closeImportModal` (bảng 9×9 trống trực quan, kiểm tra trùng số thời gian thực, bàn phím số và phím mũi tên) |
+| `public/js/main.js` | `initGridDOM`, `bindEvents` (event delegation cho `traceLog` và `hintList`; phím tắt `1..9`, `0/Del/Backspace`, phím mũi tên modulo 9, `Ctrl/Cmd+Z`), nạp mặc định `PRESETS.easy` |
 
 ### 7.2. Giao diện và tham số hiển thị (`public/index.html`, `public/styles.css`)
 - **Thanh công cụ hợp nhất:** Một bộ chọn duy nhất `#presetSelect` (`Dễ`, `Trung bình`, `Khó`, `Tối thiểu 17 ô`, `Mẫu xung đột`) kết hợp nút `Ván mới` (`#btnNewGame`), `Nhập`, `Xóa`; chế độ chạy `Phát lại | Trực tiếp`, nút `Giải` và chuyển đổi chủ đề `data-theme="light" | "dark"`.
