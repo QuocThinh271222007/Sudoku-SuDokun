@@ -1,3 +1,5 @@
+#include "SudokuAdvisor.h"
+#include "SudokuGenerator.h"
 #include "SudokuGraph.h"
 #include <iomanip>
 #include <iostream>
@@ -64,15 +66,43 @@ void printStatsJson(std::ostream& os, const SudokuGraph::SolveStats& st) {
 
 int main(int argc, char* argv[]) {
     std::string mode = "solve";
+    std::string difficulty = "easy";
+    int hintCount = 3;
     long long maxEvents = 50000;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--validate") mode = "validate";
         else if (arg == "--solve") mode = "solve";
         else if (arg == "--stream") mode = "stream";
-        else if (arg.rfind("--max-events=", 0) == 0) {
+        else if (arg == "--check-solvable") mode = "check-solvable";
+        else if (arg == "--generate") {
+            mode = "generate";
+        } else if (arg.rfind("--generate=", 0) == 0) {
+            mode = "generate";
+            difficulty = arg.substr(11);
+        } else if (arg == "--hint") {
+            mode = "hint";
+        } else if (arg.rfind("--hint=", 0) == 0) {
+            mode = "hint";
+            hintCount = std::stoi(arg.substr(7));
+        } else if (arg.rfind("--max-events=", 0) == 0) {
             maxEvents = std::stoll(arg.substr(13));
         }
+    }
+
+    if (mode == "generate") {
+        SudokuGenerator::GeneratedPuzzle gen = SudokuGenerator::generate(difficulty);
+        std::cout << "{\"difficulty\":\"" << gen.difficulty << "\""
+                  << ",\"grid\":";
+        printIntArray(std::cout, gen.grid);
+        std::cout << ",\"solution\":";
+        printIntArray(std::cout, gen.solution);
+        std::cout << ",\"givenCount\":" << gen.givenCount
+                  << ",\"emptyCount\":" << gen.emptyCount
+                  << ",\"unique\":" << (gen.unique ? "true" : "false")
+                  << ",\"elapsedMs\":" << std::fixed << std::setprecision(3) << gen.elapsedMs
+                  << "}\n";
+        return 0;
     }
 
     std::vector<int> grid(SudokuGraph::CELLS, 0);
@@ -85,6 +115,41 @@ int main(int argc, char* argv[]) {
             std::cerr << "{\"error\":\"Cell values must be between 0 and 9\"}\n";
             return 1;
         }
+    }
+
+    if (mode == "check-solvable") {
+        SudokuAdvisor::SolvabilityResult res = SudokuAdvisor::checkSolvable(grid);
+        std::cout << "{\"valid\":" << (res.valid ? "true" : "false")
+                  << ",\"solvable\":" << (res.solvable ? "true" : "false")
+                  << ",\"unique\":" << (res.unique ? "true" : "false")
+                  << ",\"conflicts\":";
+        printIntArray(std::cout, res.conflicts);
+        std::cout << ",\"givenCount\":" << res.givenCount
+                  << ",\"emptyCount\":" << res.emptyCount
+                  << ",\"elapsedMs\":" << std::fixed << std::setprecision(3) << res.elapsedMs
+                  << "}\n";
+        return 0;
+    }
+
+    if (mode == "hint") {
+        SudokuAdvisor::HintResult res = SudokuAdvisor::suggestNextSteps(grid, hintCount);
+        std::cout << "{\"valid\":" << (res.valid ? "true" : "false")
+                  << ",\"solvable\":" << (res.solvable ? "true" : "false")
+                  << ",\"conflicts\":";
+        printIntArray(std::cout, res.conflicts);
+        std::cout << ",\"steps\":[";
+        for (size_t i = 0; i < res.steps.size(); ++i) {
+            const auto& st = res.steps[i];
+            if (i > 0) std::cout << ',';
+            std::cout << "{\"vertex\":" << st.vertex
+                      << ",\"value\":" << st.value
+                      << ",\"candidateMask\":" << st.candidateMask
+                      << ",\"candidateCount\":" << st.candidateCount
+                      << ",\"reason\":\"" << st.reason << "\"}";
+        }
+        std::cout << "],\"elapsedMs\":" << std::fixed << std::setprecision(3) << res.elapsedMs
+                  << "}\n";
+        return 0;
     }
 
     SudokuGraph sudoku(grid);

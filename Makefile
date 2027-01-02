@@ -1,8 +1,9 @@
 CXX := g++
 CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Iengine/include
 
-ENGINE_HEADERS := engine/include/Graph.h engine/include/SudokuGraph.h
+ENGINE_HEADERS := engine/include/Graph.h engine/include/SudokuGraph.h engine/include/SudokuGenerator.h engine/include/SudokuAdvisor.h
 CORE_SRCS := engine/src/SudokuGraph.cpp engine/src/Graph.cpp
+API_EXTRA_SRCS := engine/src/SudokuGenerator.cpp engine/src/SudokuAdvisor.cpp
 
 ifeq ($(OS),Windows_NT)
 	EXE := .exe
@@ -19,9 +20,9 @@ CLI_BIN := sudoku$(EXE)
 
 all: $(ENGINE_BIN) $(CLI_BIN)
 
-$(ENGINE_BIN): engine/src/api_main.cpp $(CORE_SRCS) $(ENGINE_HEADERS)
+$(ENGINE_BIN): engine/src/api_main.cpp $(CORE_SRCS) $(API_EXTRA_SRCS) $(ENGINE_HEADERS)
 	@$(MKDIR_BUILD)
-	$(CXX) $(CXXFLAGS) engine/src/api_main.cpp $(CORE_SRCS) -o $(ENGINE_BIN)
+	$(CXX) $(CXXFLAGS) engine/src/api_main.cpp $(API_EXTRA_SRCS) $(CORE_SRCS) -o $(ENGINE_BIN)
 
 $(CLI_BIN): engine/src/main.cpp $(CORE_SRCS) $(ENGINE_HEADERS)
 	$(CXX) $(CXXFLAGS) engine/src/main.cpp $(CORE_SRCS) -o $(CLI_BIN)

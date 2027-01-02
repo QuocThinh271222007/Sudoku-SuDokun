@@ -53,7 +53,7 @@ function main() {
 
   compileTarget(
     compiler,
-    ['api_main.cpp', 'SudokuGraph.cpp', 'Graph.cpp'],
+    ['api_main.cpp', 'SudokuAdvisor.cpp', 'SudokuGenerator.cpp', 'SudokuGraph.cpp', 'Graph.cpp'],
     path.join('build', `sudoku_engine${EXE_EXT}`)
   );
 
