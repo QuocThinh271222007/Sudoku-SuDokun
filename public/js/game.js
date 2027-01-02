@@ -1,6 +1,6 @@
-import { NEIGHBORS, computeCandidateMask, popcount, pickPuzzle } from './graphMath.js';
+import { NEIGHBORS, pickPuzzle } from './graphMath.js';
 import { state, el } from './state.js';
-import { fetchValidate, fetchSolve } from './api.js';
+import { fetchValidate, fetchGenerate } from './api.js';
 import {
   setBanner,
   updateCellInspectorBar,
@@ -11,6 +11,7 @@ import {
   renderTraceLog,
 } from './render.js';
 import { stopPlayback, resetTrace, updatePlaybackControls } from './playback.js';
+import { clearHintPanel } from './advisor.js';
 
 export function refreshConflicts() {
   const bad = [];
@@ -54,23 +55,25 @@ export function updateGameHud() {
 
   el.playbackDeck.classList.toggle('hidden', !inReplay);
   el.numpad.classList.toggle('hidden', inReplay);
-  el.gameBar.classList.toggle('hidden', !state.gameMode || inReplay);
+  el.gameBar.classList.toggle('hidden', inReplay);
 
   el.btnUndo.disabled = lock || state.undoStack.length === 0;
-  el.btnHint.disabled = lock;
+  el.btnCheckSolvable.disabled = inReplay;
+  el.btnHint.disabled = inReplay;
   el.btnNote.disabled = lock;
   el.btnBackToGame.classList.toggle('hidden', !(state.gameMode && state.playerSnapshot));
 }
 
-export function loadGrid(grid, asGame = true) {
+export function loadGrid(grid, asGame = true, precomputedSolution = null) {
   state.initialGrid = [...grid];
   state.conflicts = [];
-  state.solution = null;
+  state.solution = precomputedSolution ? [...precomputedSolution] : null;
   state.notes = Array.from({ length: 81 }, () => new Set());
   state.undoStack = [];
   state.errors = 0;
   state.noteMode = false;
   state.playerSnapshot = null;
+  clearHintPanel();
   resetTrace();
   state.gameMode = asGame;
   if (asGame) {
@@ -149,6 +152,7 @@ export function placeDigit(v, digit, countError) {
   state.undoStack.push({ v, prev, prevNotes: new Set(state.notes[v]) });
   state.currentGrid[v] = digit;
   state.notes[v].clear();
+  clearHintPanel();
   refreshConflicts();
   if (countError && digit !== 0 && state.conflicts.includes(v)) state.errors++;
   renderBoard();
@@ -188,14 +192,33 @@ export function undo() {
   if (!m) return;
   state.currentGrid[m.v] = m.prev;
   state.notes[m.v] = m.prevNotes;
+  clearHintPanel();
   refreshConflicts();
   renderBoard();
   updateGameHud();
 }
 
-export function newGame() {
+export async function newGame() {
   const level = el.presetSelect.value || 'easy';
-  loadGrid(pickPuzzle(level), level !== 'invalid');
+  if (level === 'invalid') {
+    loadGrid(pickPuzzle(level), false);
+    return;
+  }
+
+  el.btnNewGame.disabled = true;
+  setBanner('info', 'Đang sinh ván Sudoku mới (nghiệm duy nhất) từ C++…');
+  try {
+    const data = await fetchGenerate(level);
+    loadGrid(data.grid, true, data.solution);
+    setBanner(
+      'success',
+      `Đã tạo ván mới (${data.givenCount} gợi ý · nghiệm duy nhất · ${data.elapsedMs.toFixed(2)} ms).`
+    );
+  } catch {
+    loadGrid(pickPuzzle(level), true);
+  } finally {
+    el.btnNewGame.disabled = false;
+  }
 }
 
 export function snapshotPlayerBoard() {
@@ -224,33 +247,4 @@ export function exitReplay() {
   updatePlaybackControls();
   renderBoard();
   if (state.gameMode) startTimer(false);
-}
-
-export async function useHint() {
-  if (!state.gameMode || state.events.length > 0 || state.isStreaming) return;
-  try {
-    if (!state.solution) {
-      const d = await fetchSolve(state.initialGrid);
-      if (!d.solved) { setBanner('warn', 'Đề này không có lời giải.'); return; }
-      state.solution = d.finalGrid;
-    }
-  } catch (err) {
-    setBanner('error', `Lỗi gợi ý: ${err.message}`);
-    return;
-  }
-  let best = -1, bestCnt = 10;
-  for (let v = 0; v < 81; v++) {
-    if (state.currentGrid[v] !== 0) continue;
-    const cnt = popcount(computeCandidateMask(state.currentGrid, v));
-    if (cnt < bestCnt) { bestCnt = cnt; best = v; }
-  }
-  if (best < 0) return;
-  if (bestCnt === 0) {
-    setBanner('warn', 'Có ô đang điền sai khiến một đỉnh hết màu hợp lệ. Hãy kiểm tra các ô màu đỏ.');
-    return;
-  }
-  state.selectedCell = best;
-  setBanner('info', `Gợi ý: đỉnh v=${best} chỉ còn ${bestCnt} màu hợp lệ, tô màu ${state.solution[best]}.`);
-  placeDigit(best, state.solution[best], false);
-  updateCellInspectorBar();
 }

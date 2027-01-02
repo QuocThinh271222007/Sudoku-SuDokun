@@ -28,7 +28,7 @@
         </select>
 
         <button id="btnNewGame" class="btn btn-ghost" type="button" title="Tạo ván mới theo mức đã chọn">Ván mới</button>
-        <button id="btnImport" class="btn btn-ghost" type="button" title="Nhập chuỗi 81 ký tự">Nhập</button>
+        <button id="btnImport" class="btn btn-ghost" type="button" title="Mở bảng Sudoku trống để nhập đề trực quan">Nhập đề</button>
         <button id="btnClear" class="btn btn-ghost" type="button" title="Xóa toàn bộ bảng để tự soạn đề">Xóa</button>
 
         <div class="divider-v"></div>
@@ -99,8 +99,21 @@
           <div class="game-actions">
             <button id="btnUndo" class="btn" type="button">Hoàn tác</button>
             <button id="btnNote" class="btn" type="button">Ghi chú: Tắt</button>
-            <button id="btnHint" class="btn" type="button">Gợi ý</button>
+            <button id="btnCheckSolvable" class="btn" type="button" title="Kiểm tra trạng thái hiện tại có còn giải được không">Kiểm tra giải</button>
+            <button id="btnHint" class="btn" type="button" title="Gợi ý 3 bước giải tiếp theo từ trạng thái hiện tại">Gợi ý bước</button>
           </div>
+        </div>
+
+        <!-- Bảng gợi ý các bước giải tiếp theo -->
+        <div id="hintPanel" class="hint-panel hidden">
+          <div class="hint-panel-header">
+            <span class="hint-panel-title">Gợi ý các bước giải tiếp theo</span>
+            <div class="hint-panel-actions">
+              <button id="btnApplyHint" class="btn btn-secondary select-sm" type="button">Áp dụng bước 1</button>
+              <button id="btnCloseHint" class="btn btn-icon select-sm" type="button" aria-label="Đóng gợi ý">✕</button>
+            </div>
+          </div>
+          <div id="hintList" class="hint-list"></div>
         </div>
 
         <!-- Điều khiển phát lại (chỉ hiện khi đang Replay/Stream) -->
@@ -194,17 +207,33 @@
     </main>
   </div>
 
-  <!-- Hộp thoại nhập chuỗi -->
+  <!-- Hộp thoại nhập đề trực quan -->
   <div id="importModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
-    <div class="modal-card">
+    <div class="modal-card modal-import-card">
       <div class="modal-header">
-        <h3 id="importTitle">Nhập bảng Sudoku 9×9</h3>
+        <h3 id="importTitle">Nhập đề Sudoku trực quan</h3>
         <button id="btnCloseImport" class="btn btn-icon" type="button" aria-label="Đóng">✕</button>
       </div>
-      <p class="modal-desc">Dán 81 ký tự (<code>0</code> hoặc <code>.</code> cho ô trống, <code>1–9</code> cho số gợi ý) hoặc 81 số cách nhau bởi khoảng trắng.</p>
-      <textarea id="importTextarea" class="import-textarea" rows="4" placeholder="530070000600195000098000060800060003400803001700020006060000280000419005000080079"></textarea>
+      <div class="import-meta">
+        <span>Chọn ô rồi gõ 1–9 (0/Del để xóa, phím mũi tên để di chuyển)</span>
+        <span class="meta-text" id="importSummary">0 gợi ý · 81 trống</span>
+      </div>
+      <div id="importGrid" class="import-grid" role="grid" aria-label="Bảng nhập đề Sudoku 9x9"></div>
+      <div id="importNumpad" class="import-numpad" aria-label="Bàn phím số nhập đề">
+        <button class="import-num-btn" data-digit="1" type="button">1</button>
+        <button class="import-num-btn" data-digit="2" type="button">2</button>
+        <button class="import-num-btn" data-digit="3" type="button">3</button>
+        <button class="import-num-btn" data-digit="4" type="button">4</button>
+        <button class="import-num-btn" data-digit="5" type="button">5</button>
+        <button class="import-num-btn" data-digit="6" type="button">6</button>
+        <button class="import-num-btn" data-digit="7" type="button">7</button>
+        <button class="import-num-btn" data-digit="8" type="button">8</button>
+        <button class="import-num-btn" data-digit="9" type="button">9</button>
+        <button class="import-num-btn num-clear" data-digit="0" type="button" title="Xóa ô">⌫</button>
+      </div>
       <div id="importError" class="import-error hidden"></div>
       <div class="modal-actions">
+        <button id="btnClearImport" class="btn btn-ghost" type="button">Xóa trắng</button>
         <button id="btnCancelImport" class="btn btn-ghost" type="button">Hủy</button>
         <button id="btnConfirmImport" class="btn btn-primary" type="button">Nạp bảng</button>
       </div>

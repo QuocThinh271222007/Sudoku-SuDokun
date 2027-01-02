@@ -21,6 +21,7 @@ export const state = {
   // Chế độ chơi tương tác
   gameMode: false,
   solution: null,
+  hintSteps: [],
   notes: Array.from({ length: 81 }, () => new Set()),
   noteMode: false,
   undoStack: [],
@@ -70,9 +71,12 @@ export const el = {
   traceLog: document.getElementById('traceLog'),
   logCount: document.getElementById('logCount'),
   importModal: document.getElementById('importModal'),
-  importTextarea: document.getElementById('importTextarea'),
+  importGrid: document.getElementById('importGrid'),
+  importNumpad: document.getElementById('importNumpad'),
+  importSummary: document.getElementById('importSummary'),
   importError: document.getElementById('importError'),
   btnCloseImport: document.getElementById('btnCloseImport'),
+  btnClearImport: document.getElementById('btnClearImport'),
   btnCancelImport: document.getElementById('btnCancelImport'),
   btnConfirmImport: document.getElementById('btnConfirmImport'),
   gameTimer: document.getElementById('gameTimer'),
@@ -80,8 +84,13 @@ export const el = {
   btnNewGame: document.getElementById('btnNewGame'),
   btnUndo: document.getElementById('btnUndo'),
   btnNote: document.getElementById('btnNote'),
+  btnCheckSolvable: document.getElementById('btnCheckSolvable'),
   btnHint: document.getElementById('btnHint'),
   btnBackToGame: document.getElementById('btnBackToGame'),
+  hintPanel: document.getElementById('hintPanel'),
+  hintList: document.getElementById('hintList'),
+  btnApplyHint: document.getElementById('btnApplyHint'),
+  btnCloseHint: document.getElementById('btnCloseHint'),
 };
 
 export const cellEls = [];

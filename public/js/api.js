@@ -1,3 +1,36 @@
+export async function fetchGenerate(difficulty = 'easy') {
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ difficulty }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Tạo ván mới thất bại');
+  return data;
+}
+
+export async function fetchCheckSolvable(grid) {
+  const res = await fetch('/api/check-solvable', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ grid }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Kiểm tra khả năng giải thất bại');
+  return data;
+}
+
+export async function fetchHints(grid, count = 3) {
+  const res = await fetch('/api/hint', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ grid, count }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Lấy gợi ý thất bại');
+  return data;
+}
+
 export async function fetchValidate(grid) {
   const res = await fetch('/api/validate', {
     method: 'POST',

@@ -16,9 +16,16 @@ import {
   undo,
   newGame,
   exitReplay,
-  useHint,
   updateGameHud,
 } from './game.js';
+import {
+  checkBoardSolvable,
+  requestNextHints,
+  focusHintStep,
+  applyTopHint,
+  clearHintPanel,
+} from './advisor.js';
+import { initImportModal } from './importModal.js';
 
 function initGridDOM() {
   el.grid.innerHTML = '';
@@ -53,7 +60,15 @@ function bindEvents() {
   el.btnNewGame.addEventListener('click', newGame);
   el.btnUndo.addEventListener('click', undo);
   el.btnNote.addEventListener('click', () => { state.noteMode = !state.noteMode; updateGameHud(); });
-  el.btnHint.addEventListener('click', useHint);
+  el.btnCheckSolvable.addEventListener('click', checkBoardSolvable);
+  el.btnHint.addEventListener('click', () => requestNextHints(3));
+  el.btnApplyHint.addEventListener('click', applyTopHint);
+  el.btnCloseHint.addEventListener('click', clearHintPanel);
+  el.hintList.addEventListener('click', (e) => {
+    const item = e.target.closest('.hint-item');
+    if (!item || item.dataset.hintIdx === undefined) return;
+    focusHintStep(Number(item.dataset.hintIdx));
+  });
   el.btnBackToGame.addEventListener('click', exitReplay);
   window.addEventListener('resize', () =>
     renderBoard(state.cursor > 0 ? state.events[state.cursor - 1] : null));
@@ -142,26 +157,8 @@ function bindEvents() {
     applyCursor(target);
   });
 
-  // Import Modal
-  const closeImport = () => el.importModal.classList.add('hidden');
-  el.btnImport.addEventListener('click', () => {
-    el.importError.classList.add('hidden');
-    el.importTextarea.value = state.initialGrid.join('');
-    el.importModal.classList.remove('hidden');
-    el.importTextarea.focus();
-  });
-  el.btnCloseImport.addEventListener('click', closeImport);
-  el.btnCancelImport.addEventListener('click', closeImport);
-  el.btnConfirmImport.addEventListener('click', () => {
-    const parsed = parseGridString(el.importTextarea.value);
-    if (parsed.error) {
-      el.importError.textContent = parsed.error;
-      el.importError.classList.remove('hidden');
-      return;
-    }
-    closeImport();
-    loadGrid(parsed.grid);
-  });
+  // Visual Import Modal
+  initImportModal();
 }
 
 initGridDOM();

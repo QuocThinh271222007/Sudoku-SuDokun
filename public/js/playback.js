@@ -10,6 +10,7 @@ import {
   highlightCurrentLogRow,
 } from './render.js';
 import { updateGameHud, snapshotPlayerBoard, exitReplay } from './game.js';
+import { clearHintPanel } from './advisor.js';
 
 let streamRenderQueued = false;
 
@@ -46,6 +47,7 @@ export function stopPlayback() {
 
 export function resetTrace() {
   stopPlayback();
+  clearHintPanel();
   state.events = [];
   state.stats = null;
   state.finalGrid = null;
