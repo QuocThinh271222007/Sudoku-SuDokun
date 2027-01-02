@@ -48,8 +48,45 @@ function parseGridPayload(rawBody) {
   return { grid };
 }
 
+function parseGeneratePayload(rawBody) {
+  if (!rawBody || !rawBody.trim()) return { difficulty: 'easy' };
+  let parsed;
+  try {
+    parsed = JSON.parse(rawBody);
+  } catch {
+    return { error: 'Invalid JSON body' };
+  }
+  const allowed = new Set(['easy', 'medium', 'hard', 'expert', 'minimal17']);
+  const difficulty = String((parsed && parsed.difficulty) || 'easy').toLowerCase();
+  if (!allowed.has(difficulty)) {
+    return { error: 'Invalid difficulty: must be easy, medium, hard, or expert' };
+  }
+  return { difficulty };
+}
+
+function parseHintPayload(rawBody) {
+  const base = parseGridPayload(rawBody);
+  if (base.error) return base;
+  let count = 3;
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (parsed && parsed.count !== undefined) {
+      const n = Number(parsed.count);
+      if (!Number.isInteger(n) || n < 1 || n > 10) {
+        return { error: 'Invalid "count": must be integer 1..10' };
+      }
+      count = n;
+    }
+  } catch {
+    // already validated in parseGridPayload
+  }
+  return { grid: base.grid, count };
+}
+
 module.exports = {
   sendJson,
   readRequestBody,
   parseGridPayload,
+  parseGeneratePayload,
+  parseHintPayload,
 };

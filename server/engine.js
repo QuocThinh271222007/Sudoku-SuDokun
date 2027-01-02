@@ -32,7 +32,7 @@ function resolveEnginePath() {
   return null;
 }
 
-function runEngineOnce(mode, grid) {
+function runEngineArgs(args, grid = null) {
   return new Promise((resolve, reject) => {
     const enginePath = resolveEnginePath();
     if (!enginePath) {
@@ -40,7 +40,7 @@ function runEngineOnce(mode, grid) {
       return;
     }
 
-    const child = spawn(enginePath, [`--${mode}`], {
+    const child = spawn(enginePath, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
@@ -61,9 +61,27 @@ function runEngineOnce(mode, grid) {
       }
     });
 
-    child.stdin.write(grid.join(' ') + '\n');
+    if (grid) {
+      child.stdin.write(grid.join(' ') + '\n');
+    }
     child.stdin.end();
   });
+}
+
+function runEngineOnce(mode, grid) {
+  return runEngineArgs([`--${mode}`], grid);
+}
+
+function generatePuzzle(difficulty = 'easy') {
+  return runEngineArgs([`--generate=${difficulty}`]);
+}
+
+function checkSolvable(grid) {
+  return runEngineArgs(['--check-solvable'], grid);
+}
+
+function getHints(grid, count = 3) {
+  return runEngineArgs([`--hint=${count}`], grid);
 }
 
 function handleStreamSolve(req, res, grid) {
@@ -133,5 +151,8 @@ module.exports = {
   isExistingFile,
   resolveEnginePath,
   runEngineOnce,
+  generatePuzzle,
+  checkSolvable,
+  getHints,
   handleStreamSolve,
 };

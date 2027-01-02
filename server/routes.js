@@ -1,7 +1,20 @@
 const path = require('path');
 const { ROOT_DIR } = require('./config');
-const { sendJson, readRequestBody, parseGridPayload } = require('./httpUtils');
-const { resolveEnginePath, runEngineOnce, handleStreamSolve } = require('./engine');
+const {
+  sendJson,
+  readRequestBody,
+  parseGridPayload,
+  parseGeneratePayload,
+  parseHintPayload,
+} = require('./httpUtils');
+const {
+  resolveEnginePath,
+  runEngineOnce,
+  generatePuzzle,
+  checkSolvable,
+  getHints,
+  handleStreamSolve,
+} = require('./engine');
 const { serveStatic } = require('./static');
 
 async function handleRequest(req, res) {
@@ -17,6 +30,30 @@ async function handleRequest(req, res) {
         platform: process.platform,
         enginePath: enginePath ? path.relative(ROOT_DIR, enginePath) : null,
       });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/generate') {
+      const raw = await readRequestBody(req);
+      const { difficulty, error } = parseGeneratePayload(raw);
+      if (error) return sendJson(res, 400, { error });
+      const result = await generatePuzzle(difficulty);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/check-solvable') {
+      const raw = await readRequestBody(req);
+      const { grid, error } = parseGridPayload(raw);
+      if (error) return sendJson(res, 400, { error });
+      const result = await checkSolvable(grid);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/hint') {
+      const raw = await readRequestBody(req);
+      const { grid, count, error } = parseHintPayload(raw);
+      if (error) return sendJson(res, 400, { error });
+      const result = await getHints(grid, count);
+      return sendJson(res, 200, result);
     }
 
     if (req.method === 'POST' && pathname === '/api/validate') {
