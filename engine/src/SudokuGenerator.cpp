@@ -7,70 +7,73 @@
 
 namespace {
 
-constexpr int N = SudokuGraph::N;
-constexpr int BOX = SudokuGraph::BOX;
-constexpr int CELLS = SudokuGraph::CELLS;
-
 int popcountBits(int x) {
     int c = 0;
     while (x) { x &= x - 1; ++c; }
     return c;
 }
 
-const std::array<std::vector<int>, CELLS>& peerTable() {
-    static const std::array<std::vector<int>, CELLS> table = [] {
-        std::array<std::vector<int>, CELLS> t;
-        for (int u = 0; u < CELLS; ++u) {
-            int r1 = u / N, c1 = u % N;
-            for (int v = 0; v < CELLS; ++v) {
-                if (u == v) continue;
-                int r2 = v / N, c2 = v % N;
-                bool sameRow = (r1 == r2);
-                bool sameCol = (c1 == c2);
-                bool sameBox = (r1 / BOX == r2 / BOX) && (c1 / BOX == c2 / BOX);
-                if (sameRow || sameCol || sameBox) t[u].push_back(v);
-            }
+std::vector<std::vector<int>> buildPeerTable(int n) {
+    const int cells = n * n;
+    const int boxRows = n / 3;
+    const int boxCols = 3;
+    std::vector<std::vector<int>> t(cells);
+    for (int u = 0; u < cells; ++u) {
+        int r1 = u / n, c1 = u % n;
+        for (int v = 0; v < cells; ++v) {
+            if (u == v) continue;
+            int r2 = v / n, c2 = v % n;
+            bool sameRow = (r1 == r2);
+            bool sameCol = (c1 == c2);
+            bool sameBox = (r1 / boxRows == r2 / boxRows) && (c1 / boxCols == c2 / boxCols);
+            if (sameRow || sameCol || sameBox) t[u].push_back(v);
         }
-        return t;
-    }();
-    return table;
+    }
+    return t;
 }
 
 struct FastBoard {
-    std::array<int, CELLS> color{};
-    std::array<std::array<int, N + 1>, CELLS> used{};
+    int n;
+    int cells;
+    const std::vector<std::vector<int>>& peers;
+    std::vector<int> color;
+    std::vector<std::array<int, SudokuGraph::MAX_N + 1>> used;
 
-    FastBoard() = default;
+    FastBoard(int n_, const std::vector<std::vector<int>>& peers_)
+        : n(n_), cells(n_ * n_), peers(peers_), color(cells, 0), used(cells) {
+        for (auto& a : used) a.fill(0);
+    }
 
-    explicit FastBoard(const std::vector<int>& grid) {
-        for (int v = 0; v < CELLS; ++v) {
-            if (grid[v] >= 1 && grid[v] <= N) assign(v, grid[v]);
+    FastBoard(const std::vector<int>& grid, int n_, const std::vector<std::vector<int>>& peers_)
+        : FastBoard(n_, peers_) {
+        for (int v = 0; v < cells; ++v) {
+            if (grid[v] >= 1 && grid[v] <= n) assign(v, grid[v]);
         }
     }
 
     void assign(int v, int c) {
         color[v] = c;
-        for (int u : peerTable()[v]) ++used[u][c];
+        for (int u : peers[v]) ++used[u][c];
     }
 
     void unassign(int v) {
         int c = color[v];
         color[v] = 0;
-        for (int u : peerTable()[v]) --used[u][c];
+        for (int u : peers[v]) --used[u][c];
     }
 
     int availableMask(int v) const {
         int mask = 0;
-        for (int c = 1; c <= N; ++c) {
+        for (int c = 1; c <= n; ++c) {
             if (used[v][c] == 0) mask |= (1 << c);
         }
         return mask;
     }
 
     bool isValid() const {
-        for (int v = 0; v < CELLS; ++v) {
+        for (int v = 0; v < cells; ++v) {
             if (color[v] == 0) continue;
-            for (int u : peerTable()[v]) {
+            for (int u : peers[v]) {
                 if (color[u] == color[v]) return false;
             }
         }
@@ -78,8 +81,8 @@ struct FastBoard {
     }
 
     int pickVertex() const {
-        int best = -1, bestCnt = N + 1;
-        for (int v = 0; v < CELLS; ++v) {
+        int best = -1, bestCnt = n + 1;
+        for (int v = 0; v < cells; ++v) {
             if (color[v] != 0) continue;
             int cnt = popcountBits(availableMask(v));
             if (cnt < bestCnt) {
@@ -99,8 +102,8 @@ bool fillRandomBoard(FastBoard& b, std::mt19937& rng) {
     if (mask == 0) return false;
 
     std::vector<int> candidates;
-    candidates.reserve(N);
-    for (int c = 1; c <= N; ++c) {
+    candidates.reserve(b.n);
+    for (int c = 1; c <= b.n; ++c) {
         if (mask & (1 << c)) candidates.push_back(c);
     }
     std::shuffle(candidates.begin(), candidates.end(), rng);
@@ -123,7 +126,7 @@ void countBacktrack(FastBoard& b, int limit, int& found) {
     int mask = b.availableMask(v);
     if (mask == 0) return;
 
-    for (int c = 1; c <= N; ++c) {
+    for (int c = 1; c <= b.n; ++c) {
         if (!(mask & (1 << c))) continue;
         b.assign(v, c);
         countBacktrack(b, limit, found);
@@ -132,19 +135,29 @@ void countBacktrack(FastBoard& b, int limit, int& found) {
     }
 }
 
-int targetGivensFor(const std::string& difficulty) {
-    if (difficulty == "easy") return 36;
-    if (difficulty == "medium") return 30;
-    if (difficulty == "hard") return 25;
-    if (difficulty == "expert" || difficulty == "minimal17") return 22;
-    return 34;
+void configForDifficulty(const std::string& difficulty, int& n, int& targetGivens) {
+    if (difficulty == "easy") {
+        n = 3;
+        targetGivens = 3;
+    } else if (difficulty == "medium") {
+        n = 6;
+        targetGivens = 12;
+    } else if (difficulty == "expert" || difficulty == "minimal17") {
+        n = 9;
+        targetGivens = 22;
+    } else {
+        n = 9;
+        targetGivens = 25;
+    }
 }
 
 }  // namespace
 
-int SudokuGenerator::countSolutions(const std::vector<int>& grid, int limit) {
-    if (static_cast<int>(grid.size()) != CELLS) return 0;
-    FastBoard b(grid);
+int SudokuGenerator::countSolutions(const std::vector<int>& grid, int n, int limit) {
+    if (!SudokuGraph::isSupportedSize(n)) return 0;
+    if (static_cast<int>(grid.size()) != n * n) return 0;
+    auto peers = buildPeerTable(n);
+    FastBoard b(grid, n, peers);
     if (!b.isValid()) return 0;
     int found = 0;
     countBacktrack(b, limit, found);
@@ -154,30 +167,38 @@ int SudokuGenerator::countSolutions(const std::vector<int>& grid, int limit) {
 SudokuGenerator::GeneratedPuzzle SudokuGenerator::generate(const std::string& difficulty) {
     auto t0 = std::chrono::steady_clock::now();
 
+    int n = 9;
+    int targetGivens = 25;
+    configForDifficulty(difficulty, n, targetGivens);
+    const int cells = n * n;
+    auto peers = buildPeerTable(n);
+
     std::random_device rd;
     auto timeSeed = static_cast<unsigned int>(
         std::chrono::high_resolution_clock::now().time_since_epoch().count());
     std::seed_seq seq{rd(), timeSeed, rd()};
     std::mt19937 rng(seq);
 
-    FastBoard full;
+    FastBoard full(n, peers);
     fillRandomBoard(full, rng);
 
-    std::vector<int> solution(full.color.begin(), full.color.end());
+    std::vector<int> solution = full.color;
     std::vector<int> puzzle = solution;
 
-    std::vector<int> order(CELLS);
+    std::vector<int> order(cells);
     std::iota(order.begin(), order.end(), 0);
     std::shuffle(order.begin(), order.end(), rng);
 
-    int targetGivens = targetGivensFor(difficulty);
-    int givens = CELLS;
+    int givens = cells;
 
     for (int v : order) {
         if (givens <= targetGivens) break;
         int backup = puzzle[v];
         puzzle[v] = 0;
-        if (countSolutions(puzzle, 2) == 1) {
+        FastBoard probe(puzzle, n, peers);
+        int found = 0;
+        countBacktrack(probe, 2, found);
+        if (found == 1) {
             --givens;
         } else {
             puzzle[v] = backup;
@@ -187,11 +208,12 @@ SudokuGenerator::GeneratedPuzzle SudokuGenerator::generate(const std::string& di
     auto t1 = std::chrono::steady_clock::now();
 
     GeneratedPuzzle res;
+    res.size = n;
     res.grid = std::move(puzzle);
     res.solution = std::move(solution);
     res.difficulty = difficulty;
     res.givenCount = givens;
-    res.emptyCount = CELLS - givens;
+    res.emptyCount = cells - givens;
     res.unique = true;
     res.elapsedMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
     return res;

@@ -1,10 +1,54 @@
 import { ACTION_LABELS } from './constants.js';
-import { arePeers, NEIGHBORS, maskToArray, computeCandidateMask, popcount } from './graphMath.js';
+import {
+  N, BOX_ROWS, BOX_COLS, CELLS, NEIGHBORS, setSize, posOf, arePeers, maskToArray, computeCandidateMask, popcount,
+} from './graphMath.js';
 import { state, el, cellEls } from './state.js';
+
+// Đổi kích thước bảng: dựng lại lưới, bàn phím số và nhãn
+export function setBoardSize(n) {
+  if (n === N) return;
+  setSize(n);
+  state.selectedCell = null;
+
+  el.grid.innerHTML = '';
+  cellEls.length = 0;
+  el.grid.style.setProperty('--n', n);
+  el.grid.style.setProperty('--box-rows', BOX_ROWS);
+  el.grid.style.setProperty('--cell-font', { 3: '48px', 6: '28px', 9: '19px' }[n]);
+  el.grid.style.setProperty('--note-font', { 3: '18px', 6: '13px', 9: '9px' }[n]);
+  for (let v = 0; v < CELLS; v++) {
+    const r = Math.floor(v / n);
+    const c = v % n;
+    const classes = ['cell'];
+    if (c === n - 1) classes.push('edge-right');
+    else if (c % BOX_COLS === BOX_COLS - 1) classes.push('box-right');
+    if (r === n - 1) classes.push('edge-bottom');
+    else if (BOX_ROWS > 1 && r % BOX_ROWS === BOX_ROWS - 1) classes.push('box-bottom');
+
+    const cell = document.createElement('div');
+    cell.dataset.base = classes.join(' '); // renderBoard() đặt lại className từ đây
+    cell.className = cell.dataset.base;
+    cell.dataset.vertex = String(v);
+    cell.dataset.row = String(r);
+    cell.dataset.col = String(c);
+    cell.setAttribute('role', 'gridcell');
+    cell.tabIndex = 0;
+    el.grid.appendChild(cell);
+    cellEls.push(cell);
+  }
+
+  el.boardTitle.textContent = `Bảng ${n}×${n}`;
+  el.grid.setAttribute('aria-label', `Bảng Sudoku ${n}x${n}`);
+  el.brandMark.textContent = { 3: 'G₃', 6: 'G₆', 9: 'G₉' }[n];
+  document.querySelectorAll('.num-btn').forEach((btn) => {
+    btn.classList.toggle('hidden', Number(btn.dataset.digit) > n);
+  });
+  updateCellInspectorBar();
+}
 
 function cornerHtml(has) {
   let html = '<div class="candidates-grid">';
-  for (let d = 1; d <= 9; d++) html += `<span class="cand-dot">${has(d) ? d : ''}</span>`;
+  for (let d = 1; d <= N; d++) html += `<span class="cand-dot">${has(d) ? d : ''}</span>`;
   return html + '</div>';
 }
 
@@ -20,18 +64,16 @@ export function setBanner(type, message) {
 
 export function updateCellInspectorBar() {
   if (state.selectedCell === null) {
-    el.cellInspectorBar.innerHTML = '<span>Chọn ô · 1–9: điền · 0/Del: xóa</span>';
+    el.cellInspectorBar.innerHTML = `<span>Chọn ô · 1–${N}: điền · 0/Del: xóa</span>`;
     return;
   }
   const v = state.selectedCell;
-  const r = Math.floor(v / 9) + 1;
-  const c = (v % 9) + 1;
-  const box = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3) + 1;
+  const { r, c, box } = posOf(v);
   const val = state.currentGrid[v];
   const mask = computeCandidateMask(state.currentGrid, v);
   const cands = val === 0 ? maskToArray(mask) : [];
   const candText = val !== 0 ? `Màu=${val}` : `Ứng viên={${cands.join(',') || '∅'}}`;
-  el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=20</span><span>${candText}</span>`;
+  el.cellInspectorBar.innerHTML = `<span>Đỉnh v=${v} (H${r}C${c}, Khối ${box}) · bậc=${NEIGHBORS[v].length}</span><span>${candText}</span>`;
 }
 
 export function drawEdges(v) {
@@ -69,12 +111,12 @@ export function renderBoard(activeEv = null) {
   const activeVertex = activeEv ? activeEv.vertex : -1;
   const focusVertex = activeVertex >= 0 ? activeVertex : state.selectedCell;
 
-  for (let v = 0; v < 81; v++) {
+  for (let v = 0; v < CELLS; v++) {
     const cell = cellEls[v];
     const val = state.currentGrid[v];
     const isGiven = state.initialGrid[v] !== 0;
 
-    cell.className = 'cell';
+    cell.className = cell.dataset.base;
     if (isGiven) cell.classList.add('is-given');
     if (state.conflicts.includes(v)) cell.classList.add('is-conflict');
     if (state.selectedCell === v) cell.classList.add('is-selected');
@@ -152,18 +194,16 @@ export function renderStepInspector(ev) {
   if (ev.type === 'solved') {
     el.stepInspectorBody.innerHTML = `
       <div class="inspector-empty" style="color: var(--emerald); font-weight: 600;">
-        Hoàn tất 81/81 đỉnh · ${ev.stepCount} gán · d=${ev.depth}.
+        Hoàn tất ${CELLS}/${CELLS} đỉnh · ${ev.stepCount} gán · d=${ev.depth}.
       </div>`;
     return;
   }
 
-  const r = Math.floor(ev.vertex / 9) + 1;
-  const c = (ev.vertex % 9) + 1;
-  const box = Math.floor((r - 1) / 3) * 3 + Math.floor((c - 1) / 3) + 1;
-  const sat = 9 - ev.candidateCount;
+  const { r, c, box } = posOf(ev.vertex);
+  const sat = N - ev.candidateCount;
 
   let chipsHtml = '';
-  for (let d = 1; d <= 9; d++) {
+  for (let d = 1; d <= N; d++) {
     const avail = Boolean(ev.candidateMask & (1 << d));
     const chosen = ev.type === 'assign' && ev.value === d;
     chipsHtml += `<span class="cand-chip ${avail ? 'is-avail' : ''} ${chosen ? 'is-chosen' : ''}">${d}</span>`;
@@ -181,7 +221,7 @@ export function renderStepInspector(ev) {
       </div>
       <div class="insp-metric">
         <div class="insp-metric-label">Bão hòa DSATUR</div>
-        <div class="insp-metric-val">${sat} / 9 (còn ${ev.candidateCount})</div>
+        <div class="insp-metric-val">${sat} / ${N} (còn ${ev.candidateCount})</div>
       </div>
       <div class="insp-metric">
         <div class="insp-metric-label">Màu (Giá trị)</div>
@@ -231,7 +271,7 @@ export function renderDepthChart() {
 
 function getEmptyVertices() {
   const cols = [];
-  for (let v = 0; v < 81; v++) {
+  for (let v = 0; v < CELLS; v++) {
     if (state.initialGrid[v] === 0) cols.push(v);
   }
   return cols;
@@ -246,11 +286,12 @@ function buildMatrixRows(maxSteps = 150) {
   const row0 = emptyVerts.map((v) => {
     const mask = computeCandidateMask(board, v);
     const cnt = popcount(mask);
-    const sat = 9 - cnt;
+    const sat = N - cnt;
+    const { r, c } = posOf(v);
     return {
       text: `(${sat},${cnt})`,
       cls: '',
-      title: `Đỉnh v=${v} (H${Math.floor(v / 9) + 1}C${(v % 9) + 1}): bão hòa ${sat}/9, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
+      title: `v=${v} (H${r}C${c}): sat=${sat}/${N}, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
     };
   });
   rows.push({ step: 0, cursor: 0, ev: null, cells: row0 });
@@ -263,26 +304,26 @@ function buildMatrixRows(maxSteps = 150) {
 
     const cells = emptyVerts.map((v) => {
       if (ev.vertex === v) {
-        const sat = 9 - ev.candidateCount;
+        const sat = N - ev.candidateCount;
         if (ev.type === 'assign') {
           return {
             text: `(${sat},${ev.value})*`,
             cls: 'ltdt-star',
-            title: `Bước ${ev.seq}: Chọn đỉnh v=${v}, bão hòa ${sat}/9, chốt tô màu ${ev.value}`,
+            title: `Step ${ev.seq}: v=${v}, sat=${sat}/${N}, gán ${ev.value}`,
           };
         }
         if (ev.type === 'unassign') {
           return {
             text: `↩${ev.prevValue}`,
             cls: 'ltdt-backtrack',
-            title: `Bước ${ev.seq}: Quay lui gỡ màu ${ev.prevValue} tại v=${v}`,
+            title: `Step ${ev.seq}: quay lui gỡ ${ev.prevValue} tại v=${v}`,
           };
         }
         if (ev.type === 'deadend') {
           return {
-            text: '(9,∅)!',
+            text: `(${N},∅)!`,
             cls: 'ltdt-deadend',
-            title: `Bước ${ev.seq}: Ngõ cụt tại v=${v} (không còn màu khả dụng)`,
+            title: `Step ${ev.seq}: ngõ cụt tại v=${v}`,
           };
         }
       }
@@ -291,17 +332,17 @@ function buildMatrixRows(maxSteps = 150) {
         return {
           text: '-',
           cls: 'ltdt-done',
-          title: `Đỉnh v=${v} đã tô màu ${board[v]}`,
+          title: `v=${v} đã tô ${board[v]}`,
         };
       }
 
       const mask = computeCandidateMask(board, v);
       const cnt = popcount(mask);
-      const sat = 9 - cnt;
+      const sat = N - cnt;
       return {
         text: `(${sat},${cnt})`,
         cls: '',
-        title: `Đỉnh v=${v}: bão hòa ${sat}/9, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
+        title: `v=${v}: sat=${sat}/${N}, còn ${cnt} màu {${maskToArray(mask).join(',') || '∅'}}`,
       };
     });
 
@@ -315,8 +356,8 @@ export function exportTraceCsv() {
   if (!state.events.length) return;
   const { emptyVerts, rows } = buildMatrixRows(500);
   const lines = [];
-  lines.push(['Tô màu đồ thị Sudoku 9x9 (DSATUR + Quay lui)'].join(','));
-  lines.push(['Step', ...emptyVerts.map((v) => `v${v}(H${Math.floor(v / 9) + 1}C${(v % 9) + 1})`)].join(','));
+  lines.push([`Tô màu đồ thị Sudoku ${N}x${N} (DSATUR + Quay lui)`].join(','));
+  lines.push(['Step', ...emptyVerts.map((v) => { const p = posOf(v); return `v${v}(H${p.r}C${p.c})`; })].join(','));
 
   for (const r of rows) {
     lines.push([r.step, ...r.cells.map((c) => `"${c.text}"`)].join(','));
@@ -331,7 +372,7 @@ export function exportTraceCsv() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'sudoku_ltdt_table.csv';
+  a.download = `sudoku_${N}x${N}_ltdt_table.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -373,10 +414,11 @@ export function renderTraceLog() {
   const table = document.createElement('table');
   table.className = 'ltdt-table';
 
+  const edgeTotal = { 3: 18, 6: 216, 9: 810 }[N] || 0;
   const thead = document.createElement('thead');
   thead.innerHTML = `
     <tr class="ltdt-title-row">
-      <th colspan="${colSpan}">Tô màu đồ thị Sudoku 9×9 (${emptyVerts.length} đỉnh cần tô · 810 cạnh)</th>
+      <th colspan="${colSpan}">Tô màu đồ thị Sudoku ${N}×${N} (${emptyVerts.length} đỉnh cần tô · ${edgeTotal} cạnh)</th>
     </tr>
     <tr class="ltdt-algo-row">
       <th colspan="${colSpan}">DSATUR + Quay lui · (sat, k) · (sat, màu)* = chốt · - = đã tô · ↩ = quay lui</th>
@@ -384,7 +426,7 @@ export function renderTraceLog() {
     <tr class="ltdt-head-row">
       <th class="sticky-col">Step</th>
       ${emptyVerts
-        .map((v) => `<th title="Hàng ${Math.floor(v / 9) + 1}, Cột ${(v % 9) + 1}">v${v}</th>`)
+        .map((v) => { const p = posOf(v); return `<th title="H${p.r}C${p.c}">v${v}</th>`; })
         .join('')}
     </tr>
   `;

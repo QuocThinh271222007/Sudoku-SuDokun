@@ -1,6 +1,6 @@
 import { state, el } from './state.js';
 import { fetchCheckSolvable, fetchHints } from './api.js';
-import { maskToArray } from './graphMath.js';
+import { CELLS, posOf, maskToArray } from './graphMath.js';
 import { setBanner, renderBoard, updateCellInspectorBar } from './render.js';
 import { placeDigit } from './game.js';
 
@@ -21,8 +21,7 @@ function renderHintPanel() {
   el.hintPanel.classList.remove('hidden');
   el.hintList.innerHTML = state.hintSteps
     .map((st, idx) => {
-      const r = Math.floor(st.vertex / 9) + 1;
-      const c = (st.vertex % 9) + 1;
+      const { r, c } = posOf(st.vertex);
       const reasonText =
         st.reason === 'naked_single'
           ? 'Bắt buộc (1 màu)'
@@ -57,7 +56,7 @@ export async function checkBoardSolvable() {
     }
 
     if (data.emptyCount === 0) {
-      setBanner('success', 'Hoàn thành 81/81 đỉnh.');
+      setBanner('success', `Hoàn thành ${CELLS}/${CELLS} đỉnh.`);
       return;
     }
 
@@ -96,7 +95,7 @@ export async function requestNextHints(count = 3) {
 
     if (!data.steps || data.steps.length === 0) {
       clearHintPanel();
-      setBanner('success', 'Hoàn thành 81/81 đỉnh.');
+      setBanner('success', `Hoàn thành ${CELLS}/${CELLS} đỉnh.`);
       return;
     }
 

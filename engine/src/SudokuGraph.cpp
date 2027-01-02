@@ -9,15 +9,15 @@ int popcount(int x) {
 }
 }
 
-SudokuGraph::SudokuGraph(const std::vector<int>& grid)
-    : g(CELLS), color(CELLS, 0), used(CELLS) {
+SudokuGraph::SudokuGraph(const std::vector<int>& grid, int n)
+    : N(n), boxRows(n / 3), boxCols(3), CELLS(n * n), g(CELLS), color(CELLS, 0), used(CELLS) {
     for (auto& a : used) a.fill(0);
     buildGraph();
     for (int v = 0; v < CELLS; ++v)
         if (grid[v] >= 1 && grid[v] <= N) assign(v, grid[v]);  // tô màu trước
 }
 
-// Xây dựng đồ thị: nối hai ô cùng hàng, cùng cột hoặc cùng khối 3x3.
+// Xây dựng đồ thị: nối hai ô cùng hàng, cùng cột hoặc cùng khối.
 void SudokuGraph::buildGraph() {
     for (int u = 0; u < CELLS; ++u) {
         int r1 = u / N, c1 = u % N;
@@ -25,7 +25,7 @@ void SudokuGraph::buildGraph() {
             int r2 = v / N, c2 = v % N;
             bool sameRow = (r1 == r2);
             bool sameCol = (c1 == c2);
-            bool sameBox = (r1 / BOX == r2 / BOX) && (c1 / BOX == c2 / BOX);
+            bool sameBox = (r1 / boxRows == r2 / boxRows) && (c1 / boxCols == c2 / boxCols);
             if (sameRow || sameCol || sameBox) g.addEdge(u, v);
         }
     }
@@ -79,7 +79,7 @@ int SudokuGraph::pickVertex() const {
 // Quay lui: thử lần lượt các màu hợp lệ cho đỉnh được chọn.
 bool SudokuGraph::backtrack() {
     int v = pickVertex();
-    if (v == -1) return true;            // đã tô hết 81 đỉnh
+    if (v == -1) return true;            // đã tô hết mọi đỉnh
 
     int mask = availableMask(v);
     if (mask == 0) return false;         // đỉnh không còn màu nào -> quay lui

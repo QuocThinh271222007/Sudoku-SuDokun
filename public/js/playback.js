@@ -114,9 +114,11 @@ export async function runReplaySolve() {
   resetTrace();
   setBanner('info', 'Đang giải (C++)…');
   el.btnSolve.disabled = true;
+  const grid = state.initialGrid;
 
   try {
-    const data = await fetchSolve(state.initialGrid);
+    const data = await fetchSolve(grid);
+    if (state.initialGrid !== grid) return; // đã nạp bảng khác trong lúc chờ
 
     state.conflicts = data.conflicts || [];
     state.events = data.events || [];
@@ -222,6 +224,7 @@ export async function runStreamSolve() {
     el.btnSolve.textContent = 'Giải';
     el.btnSolve.classList.remove('is-stop');
     if (state.events.length > 0) applyCursor(state.events.length);
+    else renderKPIs();
     renderTraceLog();
     updatePlaybackControls();
   }

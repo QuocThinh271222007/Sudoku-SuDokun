@@ -33,11 +33,8 @@ public:
         double elapsedMs = 0.0;
     };
 
-    // Kiểm tra trạng thái bảng hiện tại có hợp lệ, còn giải được và có nghiệm duy nhất không
-    static SolvabilityResult checkSolvable(const std::vector<int>& grid);
-
-    // Gợi ý tối đa maxSteps bước giải tiếp theo dựa trên trạng thái bảng hiện tại
-    static HintResult suggestNextSteps(const std::vector<int>& grid, int maxSteps = 3);
+    static SolvabilityResult checkSolvable(const std::vector<int>& grid, int n = 9);
+    static HintResult suggestNextSteps(const std::vector<int>& grid, int n = 9, int maxSteps = 3);
 };
 
 #endif

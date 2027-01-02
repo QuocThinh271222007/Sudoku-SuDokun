@@ -13,7 +13,7 @@ int popcountMask(int x) {
 
 }  // namespace
 
-SudokuAdvisor::SolvabilityResult SudokuAdvisor::checkSolvable(const std::vector<int>& grid) {
+SudokuAdvisor::SolvabilityResult SudokuAdvisor::checkSolvable(const std::vector<int>& grid, int n) {
     auto t0 = std::chrono::steady_clock::now();
     SolvabilityResult res;
 
@@ -22,12 +22,12 @@ SudokuAdvisor::SolvabilityResult SudokuAdvisor::checkSolvable(const std::vector<
         else ++res.emptyCount;
     }
 
-    SudokuGraph sg(grid);
+    SudokuGraph sg(grid, n);
     res.conflicts = sg.conflictingVertices();
     res.valid = res.conflicts.empty();
 
     if (res.valid) {
-        int solCount = SudokuGenerator::countSolutions(grid, 2);
+        int solCount = SudokuGenerator::countSolutions(grid, n, 2);
         res.solvable = (solCount >= 1);
         res.unique = (solCount == 1);
     }
@@ -37,13 +37,13 @@ SudokuAdvisor::SolvabilityResult SudokuAdvisor::checkSolvable(const std::vector<
     return res;
 }
 
-SudokuAdvisor::HintResult SudokuAdvisor::suggestNextSteps(const std::vector<int>& grid, int maxSteps) {
+SudokuAdvisor::HintResult SudokuAdvisor::suggestNextSteps(const std::vector<int>& grid, int n, int maxSteps) {
     auto t0 = std::chrono::steady_clock::now();
     HintResult res;
 
     int clampedSteps = std::max(1, std::min(maxSteps, 10));
 
-    SudokuGraph checker(grid);
+    SudokuGraph checker(grid, n);
     res.conflicts = checker.conflictingVertices();
     res.valid = res.conflicts.empty();
     if (!res.valid) {
@@ -52,7 +52,7 @@ SudokuAdvisor::HintResult SudokuAdvisor::suggestNextSteps(const std::vector<int>
         return res;
     }
 
-    SudokuGraph solver(grid);
+    SudokuGraph solver(grid, n);
     if (!solver.solve()) {
         res.solvable = false;
         auto t1 = std::chrono::steady_clock::now();
@@ -63,14 +63,15 @@ SudokuAdvisor::HintResult SudokuAdvisor::suggestNextSteps(const std::vector<int>
     res.solvable = true;
     const std::vector<int>& solution = solver.colors();
     std::vector<int> working = grid;
+    const int cells = n * n;
 
     for (int stepIdx = 0; stepIdx < clampedSteps; ++stepIdx) {
-        SudokuGraph current(working);
+        SudokuGraph current(working, n);
         int bestV = -1;
         int bestMask = 0;
-        int bestCnt = SudokuGraph::N + 1;
+        int bestCnt = n + 1;
 
-        for (int v = 0; v < SudokuGraph::CELLS; ++v) {
+        for (int v = 0; v < cells; ++v) {
             if (working[v] != 0) continue;
             int mask = current.candidateMaskFor(v);
             int cnt = popcountMask(mask);

@@ -1,8 +1,10 @@
-import { NEIGHBORS, pickPuzzle } from './graphMath.js';
+import { SIZE_BY_CELLS } from './constants.js';
+import { N, CELLS, NEIGHBORS, pickPuzzle } from './graphMath.js';
 import { state, el } from './state.js';
 import { fetchValidate, fetchGenerate } from './api.js';
 import {
   setBanner,
+  setBoardSize,
   updateCellInspectorBar,
   renderBoard,
   renderKPIs,
@@ -15,7 +17,7 @@ import { clearHintPanel } from './advisor.js';
 
 export function refreshConflicts() {
   const bad = [];
-  for (let v = 0; v < 81; v++) {
+  for (let v = 0; v < CELLS; v++) {
     const c = state.currentGrid[v];
     if (c && NEIGHBORS[v].some((u) => state.currentGrid[u] === c)) bad.push(v);
   }
@@ -65,10 +67,15 @@ export function updateGameHud() {
 }
 
 export function loadGrid(grid, asGame = true, precomputedSolution = null) {
+  if (state.streamAbort) state.streamAbort.abort();
+  setBoardSize(SIZE_BY_CELLS[grid.length]);
+  const given = grid.filter((x) => x !== 0).length;
+  el.boardSummary.textContent = `${given} gợi ý · ${CELLS - given} trống`;
+  setBanner(null, '');
   state.initialGrid = [...grid];
   state.conflicts = [];
   state.solution = precomputedSolution ? [...precomputedSolution] : null;
-  state.notes = Array.from({ length: 81 }, () => new Set());
+  state.notes = Array.from({ length: CELLS }, () => new Set());
   state.undoStack = [];
   state.errors = 0;
   state.noteMode = false;
@@ -89,11 +96,13 @@ export function loadGrid(grid, asGame = true, precomputedSolution = null) {
 }
 
 export async function validateBoard(silent = false) {
+  const grid = state.initialGrid;
   try {
-    const data = await fetchValidate(state.initialGrid);
+    const data = await fetchValidate(grid);
+    if (state.initialGrid !== grid) return false; // đã nạp bảng khác trong lúc chờ
 
     state.conflicts = data.conflicts || [];
-    state.candidateMasks = data.candidateMasks || new Array(81).fill(0);
+    state.candidateMasks = data.candidateMasks || new Array(CELLS).fill(0);
     el.boardSummary.textContent = `${data.givenCount} gợi ý · ${data.emptyCount} trống`;
 
     if (state.gameMode && state.events.length === 0) {
@@ -142,7 +151,7 @@ function checkWin() {
   if (!state.gameMode || state.events.length > 0) return;
   if (state.currentGrid.includes(0) || state.conflicts.length > 0) return;
   stopTimer();
-  setBanner('success', `Hoàn thành 81/81 đỉnh · ${el.gameTimer.textContent} · ${state.errors} lỗi.`);
+  setBanner('success', `Hoàn thành ${CELLS}/${CELLS} đỉnh · ${el.gameTimer.textContent} · ${state.errors} lỗi.`);
 }
 
 export function placeDigit(v, digit, countError) {
@@ -160,7 +169,7 @@ export function placeDigit(v, digit, countError) {
 }
 
 export function editSelectedCell(digit) {
-  if (state.isStreaming || state.selectedCell === null) return;
+  if (state.isStreaming || state.selectedCell === null || digit > N) return;
   const v = state.selectedCell;
 
   if (!state.gameMode) {

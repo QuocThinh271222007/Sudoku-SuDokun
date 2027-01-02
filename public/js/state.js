@@ -1,7 +1,7 @@
 export const state = {
-  initialGrid: new Array(81).fill(0),
-  currentGrid: new Array(81).fill(0),
-  candidateMasks: new Array(81).fill(0),
+  initialGrid: [],
+  currentGrid: [],
+  candidateMasks: [],
   conflicts: [],
   selectedCell: null,
   mode: 'replay', // 'replay' | 'stream'
@@ -22,7 +22,7 @@ export const state = {
   gameMode: false,
   solution: null,
   hintSteps: [],
-  notes: Array.from({ length: 81 }, () => new Set()),
+  notes: [],
   noteMode: false,
   undoStack: [],
   errors: 0,
@@ -34,6 +34,8 @@ export const state = {
 
 export const el = {
   grid: document.getElementById('sudokuGrid'),
+  brandMark: document.getElementById('brandMark'),
+  boardTitle: document.getElementById('boardTitle'),
   boardSummary: document.getElementById('boardSummary'),
   cellInspectorBar: document.getElementById('cellInspectorBar'),
   statusBanner: document.getElementById('statusBanner'),
@@ -72,6 +74,8 @@ export const el = {
   logCount: document.getElementById('logCount'),
   btnExportCsv: document.getElementById('btnExportCsv'),
   importModal: document.getElementById('importModal'),
+  importSizeGroup: document.getElementById('importSizeGroup'),
+  importHelp: document.getElementById('importHelp'),
   importGrid: document.getElementById('importGrid'),
   importNumpad: document.getElementById('importNumpad'),
   importSummary: document.getElementById('importSummary'),

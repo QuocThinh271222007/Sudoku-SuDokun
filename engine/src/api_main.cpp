@@ -1,6 +1,7 @@
 #include "SudokuAdvisor.h"
 #include "SudokuGenerator.h"
 #include "SudokuGraph.h"
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -20,7 +21,7 @@ void printIntArray(std::ostream& os, const std::vector<int>& arr) {
 
 void printCandidateMasks(std::ostream& os, const SudokuGraph& sg) {
     os << '[';
-    for (int v = 0; v < SudokuGraph::CELLS; ++v) {
+    for (int v = 0; v < sg.cells(); ++v) {
         if (v > 0) os << ',';
         if (sg.colors()[v] != 0) {
             os << 0;
@@ -69,6 +70,7 @@ int main(int argc, char* argv[]) {
     std::string difficulty = "easy";
     int hintCount = 3;
     long long maxEvents = 50000;
+    int n = 9;
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--validate") mode = "validate";
@@ -88,11 +90,18 @@ int main(int argc, char* argv[]) {
         } else if (arg.rfind("--max-events=", 0) == 0) {
             maxEvents = std::stoll(arg.substr(13));
         }
+        else if (arg.rfind("--size=", 0) == 0) n = std::atoi(arg.c_str() + 7);
     }
+    if (!SudokuGraph::isSupportedSize(n)) {
+        std::cerr << "{\"error\":\"Size must be 3, 6 or 9\"}\n";
+        return 1;
+    }
+    const int cells = n * n;
 
     if (mode == "generate") {
         SudokuGenerator::GeneratedPuzzle gen = SudokuGenerator::generate(difficulty);
-        std::cout << "{\"difficulty\":\"" << gen.difficulty << "\""
+        std::cout << "{\"size\":" << gen.size
+                  << ",\"difficulty\":\"" << gen.difficulty << "\""
                   << ",\"grid\":";
         printIntArray(std::cout, gen.grid);
         std::cout << ",\"solution\":";
@@ -105,20 +114,20 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    std::vector<int> grid(SudokuGraph::CELLS, 0);
-    for (int i = 0; i < SudokuGraph::CELLS; ++i) {
+    std::vector<int> grid(cells, 0);
+    for (int i = 0; i < cells; ++i) {
         if (!(std::cin >> grid[i])) {
-            std::cerr << "{\"error\":\"Expected 81 integers on stdin\"}\n";
+            std::cerr << "{\"error\":\"Expected " << cells << " integers on stdin\"}\n";
             return 1;
         }
-        if (grid[i] < 0 || grid[i] > 9) {
-            std::cerr << "{\"error\":\"Cell values must be between 0 and 9\"}\n";
+        if (grid[i] < 0 || grid[i] > n) {
+            std::cerr << "{\"error\":\"Cell values must be between 0 and " << n << "\"}\n";
             return 1;
         }
     }
 
     if (mode == "check-solvable") {
-        SudokuAdvisor::SolvabilityResult res = SudokuAdvisor::checkSolvable(grid);
+        SudokuAdvisor::SolvabilityResult res = SudokuAdvisor::checkSolvable(grid, n);
         std::cout << "{\"valid\":" << (res.valid ? "true" : "false")
                   << ",\"solvable\":" << (res.solvable ? "true" : "false")
                   << ",\"unique\":" << (res.unique ? "true" : "false")
@@ -132,7 +141,7 @@ int main(int argc, char* argv[]) {
     }
 
     if (mode == "hint") {
-        SudokuAdvisor::HintResult res = SudokuAdvisor::suggestNextSteps(grid, hintCount);
+        SudokuAdvisor::HintResult res = SudokuAdvisor::suggestNextSteps(grid, n, hintCount);
         std::cout << "{\"valid\":" << (res.valid ? "true" : "false")
                   << ",\"solvable\":" << (res.solvable ? "true" : "false")
                   << ",\"conflicts\":";
@@ -152,7 +161,7 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    SudokuGraph sudoku(grid);
+    SudokuGraph sudoku(grid, n);
     std::vector<int> conflicts = sudoku.conflictingVertices();
     bool valid = conflicts.empty();
 
@@ -169,7 +178,7 @@ int main(int argc, char* argv[]) {
         printCandidateMasks(std::cout, sudoku);
         std::cout << ",\"givenCount\":" << given
                   << ",\"emptyCount\":" << empty
-                  << ",\"vertices\":" << SudokuGraph::CELLS
+                  << ",\"vertices\":" << cells
                   << ",\"edges\":" << sudoku.edgeCount()
                   << "}\n";
         return 0;
@@ -181,7 +190,7 @@ int main(int argc, char* argv[]) {
         printIntArray(std::cout, conflicts);
         std::cout << ",\"initialGrid\":";
         printIntArray(std::cout, grid);
-        std::cout << ",\"vertices\":" << SudokuGraph::CELLS
+        std::cout << ",\"vertices\":" << cells
                   << ",\"edges\":" << sudoku.edgeCount()
                   << "}\n" << std::flush;
 

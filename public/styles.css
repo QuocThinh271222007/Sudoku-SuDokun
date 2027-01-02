@@ -351,7 +351,8 @@ html, body {
 
 .sudoku-grid {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--n, 9), minmax(0, 1fr));
   width: 100%;
   max-width: 450px;
   aspect-ratio: 1 / 1;
@@ -371,16 +372,17 @@ html, body {
   justify-content: center;
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: 19px;
+  font-size: var(--cell-font, 19px);
   font-weight: 600;
   color: var(--accent);
   transition: background-color 0.08s ease;
 }
 
-.cell[data-col="2"], .cell[data-col="5"] { border-right: 2px solid var(--border-box); }
-.cell[data-col="8"] { border-right: none; }
-.cell[data-row="2"], .cell[data-row="5"] { border-bottom: 2px solid var(--border-box); }
-.cell[data-row="8"] { border-bottom: none; }
+/* Viền khối / viền ngoài: lớp do initGridDOM() gắn theo kích thước bảng */
+.cell.box-right { border-right: 2px solid var(--border-box); }
+.cell.box-bottom { border-bottom: 2px solid var(--border-box); }
+.cell.edge-right { border-right: none; }
+.cell.edge-bottom { border-bottom: none; }
 
 .cell.is-given {
   background: var(--given-bg);
@@ -432,7 +434,7 @@ html, body {
 .candidates-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(var(--box-rows, 3), 1fr);
   width: 100%;
   height: 100%;
   padding: 2px;
@@ -443,7 +445,7 @@ html, body {
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: var(--note-font, 9px);
   color: var(--text-muted);
   line-height: 1;
 }
@@ -1004,7 +1006,7 @@ html, body {
 
 .import-grid {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(var(--import-n, 9), 1fr);
   width: 100%;
   max-width: 360px;
   aspect-ratio: 1 / 1;
@@ -1023,17 +1025,17 @@ html, body {
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: var(--import-font, 16px);
   font-weight: 700;
   color: var(--text-primary);
   cursor: pointer;
   outline: none;
 }
 
-.import-cell[data-col="2"], .import-cell[data-col="5"] { border-right: 2px solid var(--border-box); }
-.import-cell[data-col="8"] { border-right: none; }
-.import-cell[data-row="2"], .import-cell[data-row="5"] { border-bottom: 2px solid var(--border-box); }
-.import-cell[data-row="8"] { border-bottom: none; }
+.import-cell.box-right { border-right: 2px solid var(--border-box); }
+.import-cell.edge-right { border-right: none; }
+.import-cell.box-bottom { border-bottom: 2px solid var(--border-box); }
+.import-cell.edge-bottom { border-bottom: none; }
 
 .import-cell.is-filled {
   background: var(--given-bg);
