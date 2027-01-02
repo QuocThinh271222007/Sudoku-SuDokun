@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>Ôn tập nhanh Backend — Sudoku-SuDokun</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --subtle: #f0f4f9;
+      --border: #dce3ee;
+      --text: #162030;
+      --muted: #536277;
+      --accent: #1d4ed8;
+      --accent-soft: #e8f0fe;
+      --green: #157347;
+      --green-soft: #e6f6ee;
+      --amber: #9a5b0a;
+      --amber-soft: #fef4e2;
+      --rose: #b42332;
+      --rose-soft: #fdecee;
+      --code-bg: #f3f6fb;
+      --code-border: #d5dfec;
+      --radius: 10px;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 265px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge-logo {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: var(--accent); color: #fff;
+      font-family: var(--font-mono); font-weight: 700; font-size: 13px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+
+    .search-input {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--subtle);
+      color: var(--text); font-size: 13px;
+    }
+    .search-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+    .progress-box {
+      padding: 10px 12px; border-radius: 8px;
+      background: var(--subtle); font-size: 12.5px;
+    }
+    .progress-bar {
+      height: 7px; border-radius: 99px; background: var(--border);
+      overflow: hidden; margin-top: 6px;
+    }
+    .progress-fill { height: 100%; width: 0%; background: var(--green); transition: width 0.25s ease; }
+
+    .nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+    .nav-list a {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px; border-radius: 7px;
+      color: var(--muted); text-decoration: none;
+      font-size: 13.5px; font-weight: 500;
+    }
+    .nav-list a:hover { background: var(--accent-soft); color: var(--accent); }
+    .nav-num { font-family: var(--font-mono); font-size: 11.5px; width: 22px; text-align: center; }
+
+    /* Main */
+    .main {
+      max-width: 980px; width: 100%; margin: 0 auto;
+      padding: 24px 26px 64px;
+      display: flex; flex-direction: column; gap: 22px;
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 22px; }
+    .hero p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+    /* 30s Memory Cheat Strip */
+    .cheat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .cheat-item {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .cheat-k { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--accent); }
+    .cheat-v { font-size: 13px; margin-top: 3px; color: var(--text); }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      scroll-margin-top: 16px;
+    }
+    section.card h2 { margin: 0 0 10px; font-size: 18px; }
+    section.card h3 { margin: 14px 0 6px; font-size: 15px; color: var(--accent); }
+    p { margin: 7px 0; }
+    ul { margin: 6px 0; padding-left: 20px; }
+    li { margin: 4px 0; }
+
+    .hook {
+      padding: 11px 14px;
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 8px 8px 0;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .hook.green { border-left-color: var(--green); background: var(--green-soft); }
+    .hook.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+    .hook.rose { border-left-color: var(--rose); background: var(--rose-soft); }
+
+    code {
+      font-family: var(--font-mono); font-size: 0.88em;
+      background: var(--code-bg); border: 1px solid var(--code-border);
+      padding: 1px 5px; border-radius: 4px; color: #0f2952;
+    }
+    pre {
+      background: var(--code-bg); border: 1px solid var(--code-border);
+      color: #0f2952; padding: 12px 14px; border-radius: 8px;
+      overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5;
+      margin: 8px 0;
+    }
+    pre code { border: none; background: none; padding: 0; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 10px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--subtle); font-weight: 700; }
+
+    /* Source Map Explorer */
+    .src-layout {
+      display: grid;
+      grid-template-columns: 245px minmax(0, 1fr);
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 760px) { .src-layout { grid-template-columns: 1fr; } }
+
+    .src-tree {
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--subtle); padding: 10px;
+      display: flex; flex-direction: column; gap: 4px;
+      max-height: 480px; overflow-y: auto;
+    }
+    .src-group {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted);
+      margin: 8px 4px 2px;
+    }
+    .src-group:first-child { margin-top: 0; }
+    .src-btn {
+      text-align: left; width: 100%;
+      padding: 6px 9px; border-radius: 6px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--text); font-family: var(--font-mono); font-size: 12px;
+      cursor: pointer;
+    }
+    .src-btn:hover { background: var(--surface); border-color: var(--border); }
+    .src-btn.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+    .src-detail {
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--surface); padding: 16px;
+      min-width: 0;
+    }
+    .src-path {
+      font-family: var(--font-mono); font-size: 13.5px; font-weight: 700;
+      color: var(--accent); margin-bottom: 6px;
+    }
+    .src-role { font-weight: 600; font-size: 14.5px; margin-bottom: 8px; }
+
+    /* Interactive Bitmask Simulator */
+    .sim-box {
+      border: 1px solid var(--border); background: var(--subtle);
+      border-radius: 8px; padding: 14px 16px; margin: 10px 0;
+    }
+    .digit-toggles { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .digit-btn {
+      width: 36px; height: 36px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-family: var(--font-mono); font-weight: 700; cursor: pointer;
+    }
+    .digit-btn.used {
+      background: var(--rose-soft); border-color: var(--rose); color: var(--rose);
+      text-decoration: line-through;
+    }
+    .sim-metrics {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px; margin-top: 8px;
+    }
+    .metric-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px;
+    }
+    .metric-label { font-size: 11.5px; color: var(--muted); }
+    .metric-val { font-family: var(--font-mono); font-weight: 700; font-size: 14px; margin-top: 2px; }
+
+    /* API Tabs */
+    .api-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .api-tab {
+      padding: 6px 10px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--subtle);
+      color: var(--text); font-family: var(--font-mono); font-size: 12px; cursor: pointer;
+    }
+    .api-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .api-detail { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--subtle); }
+
+    /* Accordions */
+    .accordion { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    details {
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--subtle); padding: 0 14px;
+    }
+    summary {
+      list-style: none; display: flex; align-items: center; gap: 8px;
+      padding: 10px 0; font-weight: 600; cursor: pointer;
+    }
+    summary::before { content: "▸"; color: var(--accent); transition: transform 0.2s ease; }
+    details[open] > summary::before { transform: rotate(90deg); }
+    details::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+    details:not([open])::details-content { block-size: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      details::details-content { transition: block-size 0.25s ease, content-visibility 0.25s ease allow-discrete; }
+    }
+    .acc-body { padding: 0 0 12px; font-size: 14px; }
+
+    /* Flashcards */
+    .flash-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .flashcard {
+      width: 100%; max-width: 640px; min-height: 160px;
+      border: 2px solid var(--accent); border-radius: 12px;
+      background: var(--accent-soft); padding: 20px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; cursor: pointer; user-select: none;
+    }
+    .flash-tag { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); font-weight: 700; margin-bottom: 8px; }
+    .flash-text { font-size: 16px; font-weight: 600; }
+    .flash-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .flash-controls { display: flex; gap: 8px; }
+
+    /* Quiz */
+    .quiz-item {
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 13px 15px; margin: 10px 0; background: var(--subtle);
+    }
+    .quiz-q { font-weight: 600; margin-bottom: 8px; }
+    .quiz-opts { display: flex; flex-direction: column; gap: 6px; }
+    .quiz-opt {
+      text-align: left; padding: 8px 12px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); cursor: pointer; font-size: 13.5px;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: var(--accent); }
+    .quiz-opt.correct { background: var(--green-soft); border-color: var(--green); color: var(--green); font-weight: 600; }
+    .quiz-opt.wrong { background: var(--rose-soft); border-color: var(--rose); color: var(--rose); }
+    .quiz-exp { margin-top: 7px; font-size: 13px; color: var(--muted); }
+
+    .btn {
+      padding: 7px 13px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Mục lục ôn tập Backend">
+      <div class="brand">
+        <div class="badge-logo">BE</div>
+        <div>
+          <div class="brand-title">Ôn nhanh Backend</div>
+          <div class="brand-sub">Sudoku-SuDokun (C++ &amp; Node)</div>
+        </div>
+      </div>
+
+      <input id="searchBox" class="search-input" type="search" placeholder="Tìm nhanh tên hàm, file, từ khóa…" aria-label="Tìm kiếm" />
+
+      <div class="progress-box">
+        <div>Trắc nghiệm: <strong id="quizScoreText">0 / 10</strong></div>
+        <div class="progress-bar"><div id="quizProgressFill" class="progress-fill"></div></div>
+      </div>
+
+      <nav>
+        <ul class="nav-list">
+          <li><a href="#sec-cheat"><span class="nav-num">00</span>Nhớ trong 30 giây</a></li>
+          <li><a href="#sec-sourcemap"><span class="nav-num">01</span>Bản đồ mã nguồn BE (14 file)</a></li>
+          <li><a href="#sec-graph"><span class="nav-num">02</span>Đồ thị 3×3 · 6×6 · 9×9</a></li>
+          <li><a href="#sec-dsatur"><span class="nav-num">03</span>Mô phỏng Bitmask &amp; DSATUR</a></li>
+          <li><a href="#sec-api"><span class="nav-num">04</span>7 API Endpoints ↔ Cờ C++</a></li>
+          <li><a href="#sec-qa"><span class="nav-num">05</span>Hỏi xoáy đáp xoay bảo vệ</a></li>
+          <li><a href="#sec-flash"><span class="nav-num">06</span>Flashcards (8 thẻ)</a></li>
+          <li><a href="#sec-quiz"><span class="nav-num">07</span>Trắc nghiệm 10 câu</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- 00. 30s Cheat Sheet -->
+      <section class="hero searchable" id="sec-cheat">
+        <h1>Bản đồ học nhanh Backend — Chỉ đâu nói đó</h1>
+        <p>Tóm gọn toàn bộ Backend thành <strong>2 lớp</strong>: <strong>Node.js (<code>server/</code>)</strong> làm lễ tân nhận HTTP &amp; gọi tiến trình, <strong>C++17 (<code>engine/</code>)</strong> làm bộ não giải đồ thị tốc độ cao. Hai bên nói chuyện qua <code>stdin</code> / <code>stdout</code> (JSON &amp; NDJSON).</p>
+
+        <div class="cheat-grid">
+          <div class="cheat-item">
+            <div class="cheat-k">3 CỠ ĐỒ THỊ</div>
+            <div class="cheat-v">3×3: 9đ · 18c (bậc 4)<br>6×6: 36đ · 216c (bậc 12)<br>9×9: 81đ · 810c (bậc 20)</div>
+          </div>
+          <div class="cheat-item">
+            <div class="cheat-k">MẸO TỐC ĐỘ O(1)</div>
+            <div class="cheat-v"><code>used[v][c]</code> đếm láng giềng mang màu <code>c</code> → gán/gỡ chỉ tốn O(deg)</div>
+          </div>
+          <div class="cheat-item">
+            <div class="cheat-k">DSATUR CẮT SỚM</div>
+            <div class="cheat-v">Chọn đỉnh ít màu nhất; gặp <code>cnt &lt;= 1</code> → <code>break</code> ngay</div>
+          </div>
+          <div class="cheat-item">
+            <div class="cheat-k">NGHIỆM DUY NHẤT</div>
+            <div class="cheat-v"><code>countSolutions(..., 2)</code> dừng ngay khi đếm tới 2</div>
+          </div>
+          <div class="cheat-item">
+            <div class="cheat-k">4 CHỐT AN TOÀN</div>
+            <div class="cheat-v">Body ≤ 64KB · Chặn <code>../</code> (403) · <code>SIGTERM</code> · <code>maxEvents=50000</code></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 01. Interactive Full Backend Source Map -->
+      <section class="card searchable" id="sec-sourcemap">
+        <h2>01. Bản đồ mã nguồn Backend — Bấm bất kỳ file nào để xem cách giải thích</h2>
+        <p>Giảng viên chỉ vào <strong>bất kỳ file hay hàm nào</strong> trong <code>engine/</code>, <code>server/</code>, <code>scripts/</code> hoặc <code>Makefile</code>, bạn bấm vào bên trái là có ngay câu chốt + bảng giải thích từng hàm:</p>
+
+        <div class="src-layout">
+          <div class="src-tree" id="srcTree"></div>
+          <div class="src-detail" id="srcDetail"></div>
+        </div>
+      </section>
+
+      <!-- 02. Graph Model -->
+      <section class="card searchable" id="sec-graph">
+        <h2>02. Công thức đồ thị &amp; Tại sao lại nhanh?</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Mức</th><th>Cỡ N×N</th><th>Khối (boxRows×boxCols)</th><th>Số đỉnh |V|</th><th>Bậc deg(v)</th><th>Số cạnh |E| = |V|·deg/2</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Dễ</td><td><strong>3×3</strong></td><td>1×3 (trùng hàng)</td><td>9</td><td>4 (2 hàng + 2 cột)</td><td>18</td></tr>
+              <tr><td>Trung bình</td><td><strong>6×6</strong></td><td>2×3</td><td>36</td><td>12 (5+5+2)</td><td>216</td></tr>
+              <tr><td>Khó</td><td><strong>9×9</strong></td><td>3×3</td><td>81</td><td>20 (8+8+4)</td><td>810</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hook green">
+          <strong>Câu chốt nhớ nhanh:</strong> Lớp <code>Graph</code> lưu <strong>2 thứ song song</strong>: <code>mat</code> (ma trận kề) để hỏi <code>hasEdge(u,v)</code> trong <strong>O(1)</strong> tránh cạnh trùng, và <code>adj</code> (danh sách kề) để duyệt đúng <code>deg(v)</code> láng giềng khi tô/gỡ màu.
+        </div>
+      </section>
+
+      <!-- 03. Interactive Bitmask & DSATUR -->
+      <section class="card searchable" id="sec-dsatur">
+        <h2>03. Mô phỏng Bitmask &amp; DSATUR (Bấm thử để nhớ luôn)</h2>
+        <p>Mỗi ô trống dùng 1 số nguyên <strong>bitmask</strong> (bit <code>c</code> = 1 nghĩa là màu <code>c</code> còn dùng được). Bấm vào các chữ số dưới đây để giả lập màu đã bị láng giềng chiếm:</p>
+
+        <div class="sim-box">
+          <div class="digit-toggles" id="simDigits"></div>
+          <div class="sim-metrics">
+            <div class="metric-card"><div class="metric-label">availableMask(v)</div><div class="metric-val" id="simMaskDec">1022</div></div>
+            <div class="metric-card"><div class="metric-label">Bit 9 → 1</div><div class="metric-val" id="simMaskBin">111111111</div></div>
+            <div class="metric-card"><div class="metric-label">popcount (màu còn)</div><div class="metric-val" id="simCount">9</div></div>
+            <div class="metric-card"><div class="metric-label">Bão hòa DSATUR</div><div class="metric-val" id="simSat">0 / 9</div></div>
+          </div>
+          <div class="hook amber" id="simDecision" style="margin-bottom:0"></div>
+        </div>
+      </section>
+
+      <!-- 04. API Explorer -->
+      <section class="card searchable" id="sec-api">
+        <h2>04. Bảng ánh xạ 7 API Endpoints ↔ Cờ dòng lệnh C++</h2>
+        <div class="api-tabs" id="apiTabs"></div>
+        <div class="api-detail" id="apiDetail"></div>
+      </section>
+
+      <!-- 05. Defense Q&A -->
+      <section class="card searchable" id="sec-qa">
+        <h2>05. Hỏi xoáy đáp xoay khi bảo vệ (Bấm để mở câu trả lời ngắn)</h2>
+        <div class="accordion">
+          <details>
+            <summary>1. Tại sao không giải Sudoku luôn bằng JavaScript mà phải gọi C++?</summary>
+            <div class="acc-body">C++17 biên dịch ra mã máy native (<code>-O2</code>) chạy nhanh hơn nhiều với các đề khó hàng chục nghìn bước quay lui (~2 ms), đồng thời chạy ở tiến trình con riêng nên không làm treo Event Loop của Node.js.</div>
+          </details>
+          <details>
+            <summary>2. Node.js truyền dữ liệu sang C++ kiểu gì?</summary>
+            <div class="acc-body">Dùng <code>child_process.spawn()</code> tạo đường ống IPC: Node ghi <code>N×N</code> số cách nhau bởi dấu cách vào <code>child.stdin</code>, C++ xử lý rồi in JSON (chế độ thường) hoặc từng dòng NDJSON kèm <code>std::flush</code> (chế độ <code>--stream</code>) ra <code>child.stdout</code>.</div>
+          </details>
+          <details>
+            <summary>3. Chạy trên Windows (có .exe) và Linux/macOS (không có .exe) có bị lỗi không?</summary>
+            <div class="acc-body">Không. Hàm <code>resolveEnginePath()</code> trong <code>server/engine.js</code> kiểm tra biến môi trường <code>ENGINE_PATH</code> trước, sau đó tự dò <code>sudoku_engine.exe</code> / <code>sudoku_engine</code> trong <code>build/</code> theo <code>process.platform</code>. Script <code>scripts/build-engine.js</code> cũng tự nhận diện compiler và tự gắn đuôi <code>.exe</code> trên Windows mà không cần cài GNU Make.</div>
+          </details>
+          <details>
+            <summary>4. Tại sao <code>/api/check-solvable</code> biết vô nghiệm mà không lộ đáp án?</summary>
+            <div class="acc-body">Nó gọi <code>SudokuGenerator::countSolutions(grid, n, 2)</code> — dừng ngay khi đếm tới 2 nghiệm, chỉ trả về <code>valid</code>, <code>solvable</code> và <code>unique</code>, không xuất mảng <code>solution</code>.</div>
+          </details>
+          <details>
+            <summary>5. Gặp đề siêu khó sinh 1 triệu bước quay lui thì có tràn RAM không?</summary>
+            <div class="acc-body">Không. <code>solveWithTrace()</code> chặn cứng ở <code>maxEvents = 50000</code>: quá ngưỡng này chỉ bật cờ <code>traceTruncated = true</code> và dừng ghi log, còn thuật toán vẫn chạy tiếp cho đến khi ra nghiệm cuối <code>finalGrid</code>.</div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 06. Flashcards -->
+      <section class="card" id="sec-flash">
+        <h2>06. Flashcards nhớ nhanh (Bấm thẻ hoặc phím Space để lật)</h2>
+        <div class="flash-wrap">
+          <div id="flashcard" class="flashcard" role="button" tabindex="0">
+            <div class="flash-tag" id="flashTag"></div>
+            <div class="flash-text" id="flashText"></div>
+            <div class="flash-hint">Nhấn thẻ để lật xem đáp án</div>
+          </div>
+          <div class="flash-controls">
+            <button id="btnFlashPrev" class="btn" type="button">← Trước</button>
+            <button id="btnFlashFlip" class="btn primary" type="button">Lật thẻ</button>
+            <button id="btnFlashNext" class="btn" type="button">Sau →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07. Quiz -->
+      <section class="card" id="sec-quiz">
+        <h2>07. Trắc nghiệm kiểm tra trí nhớ (10 câu)</h2>
+        <div id="quizContainer"></div>
+        <button id="btnResetQuiz" class="btn" type="button">Làm lại</button>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      // === 1. Full Backend Source Map (Every single BE file & function) ===
+      const SOURCES = [
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/include/Graph.h + src/Graph.cpp',
+          role: 'Cấu trúc đồ thị vô hướng tổng quát (biểu diễn kép: Danh sách kề + Ma trận kề).',
+          memory: 'Nhớ 2 chữ: adj để DUYỆT nhanh, mat để CHECK cạnh trùng O(1).',
+          items: [
+            ['Graph(int n)', 'Cấp phát n đỉnh: adj(n) rỗng và ma trận mat[n][n] toàn false.'],
+            ['addEdge(u, v)', 'Nếu u == v hoặc mat[u][v] đã có thì bỏ qua; ngược lại bật mat[u][v]=mat[v][u]=true và push vào adj[u], adj[v]. Độ phức tạp O(1).'],
+            ['hasEdge(u, v)', 'Trả về mat[u][v] trực tiếp trong O(1).'],
+            ['neighbors(u)', 'Trả về tham chiếu hằng const vector<int>& tới danh sách đỉnh kề adj[u].'],
+          ],
+        },
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/include/SudokuGraph.h + src/SudokuGraph.cpp',
+          role: 'Bộ não chính: biến Sudoku N×N (3, 6, 9) thành đồ thị và giải bằng DSATUR + Quay lui.',
+          memory: 'Nhớ 4 hàm vàng: buildGraph() → assign/unassign() → pickVertex() → backtrackWithTrace().',
+          items: [
+            ['SudokuGraph(grid, n)', 'Tính boxRows = n/3, boxCols = 3, dựng đồ thị rồi gọi assign() cho các ô đề bài cho sẵn.'],
+            ['buildGraph()', 'Duyệt cặp u < v, nối cạnh nếu sameRow || sameCol || sameBox. Sinh 18 / 216 / 810 cạnh.'],
+            ['assign(v, c) / unassign(v)', 'Đổi color[v] và tăng/giảm used[u][c] của mọi đỉnh kề u trong O(deg(v)) = O(1).'],
+            ['availableMask(v)', 'Duyệt c=1..N, bật bit (1 << c) nếu used[v][c] == 0.'],
+            ['pickVertex() (DSATUR)', 'Chọn đỉnh chưa tô có popcount(availableMask(v)) nhỏ nhất; gặp cnt <= 1 thì break ngay!'],
+            ['conflictingVertices()', 'Trả về danh sách các đỉnh đã tô mà có ít nhất 1 đỉnh kề trùng màu.'],
+            ['solveWithTrace(..., maxEvents)', 'Đo thời gian bằng steady_clock, ghi SolveEvent (assign/unassign/deadend/solved) và SolveStats; cắt log ở maxEvents=50000 nhưng vẫn giải tới nghiệm.'],
+          ],
+        },
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/include/SudokuGenerator.h + src/SudokuGenerator.cpp',
+          role: 'Sinh đề Sudoku mới ngẫu nhiên cho 3×3, 6×6, 9×9 và đảm bảo nghiệm duy nhất.',
+          memory: 'Nhớ 3 bước: Điền đầy ngẫu nhiên → Đục lỗ ngẫu nhiên → countSolutions(..., 2) == 1.',
+          items: [
+            ['FastBoard + fillRandomBoard()', 'Dùng DSATUR nhưng xáo trộn ngẫu nhiên thứ tự các màu ứng viên bằng std::mt19937 để tạo 1 bảng lời giải hoàn chỉnh bất kỳ.'],
+            ['countSolutions(grid, n, limit=2)', 'Đếm số nghiệm bằng backtracking, hễ tìm đủ limit (mặc định 2) thì dừng ngay lập tức.'],
+            ['generate(difficulty)', 'Ánh xạ easy→3×3 (3 ô), medium→6×6 (12 ô), hard→9×9 (25 ô), expert→9×9 (22 ô). Đục từng ô theo thứ tự ngẫu nhiên, nếu mất tính duy nhất thì trả lại số cũ.'],
+          ],
+        },
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/include/SudokuAdvisor.h + src/SudokuAdvisor.cpp',
+          role: 'Trợ lý kiểm tra màn chơi còn giải được không và gợi ý các bước tiếp theo.',
+          memory: 'checkSolvable() = chỉ trả có/không giải được (không lộ đáp án); suggestNextSteps() = gợi ý 1..10 bước từ trạng thái đang chơi.',
+          items: [
+            ['checkSolvable(grid, n)', 'Kiểm tra xung đột trước, sau đó gọi SudokuGenerator::countSolutions(grid, n, 2) để biết solvable và unique.'],
+            ['suggestNextSteps(grid, n, maxSteps)', 'Giải từ trạng thái currentGrid hiện tại, rồi mô phỏng tối đa maxSteps bước DSATUR kế tiếp, gắn nhãn lý do "naked_single" (còn 1 màu) hoặc "dsatur_mrv".'],
+          ],
+        },
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/src/api_main.cpp',
+          role: 'Cổng giao tiếp CLI của binary build/sudoku_engine[.exe] phục vụ Node.js.',
+          memory: 'Đọc cờ --size / --generate / --check-solvable / --hint / --validate / --solve / --stream; đọc stdin; in JSON ra stdout.',
+          items: [
+            ['Parse flags (argc/argv)', 'Nhận --size=3|6|9, --generate=..., --check-solvable, --hint=N, --validate, --solve, --stream, --max-events=N.'],
+            ['Chế độ --generate', 'Không cần đọc stdin; sinh đề và in JSON { size, difficulty, grid, solution, givenCount, unique, elapsedMs }.'],
+            ['Đọc stdin & kiểm lỗi', 'Đọc đúng N×N số nguyên 0..N; sai thì ghi JSON lỗi ra stderr và return 1.'],
+            ['Chế độ --stream', 'In từng dòng NDJSON (meta → nhiều dòng event → summary) kèm std::flush để Node.js nhận tức thì.'],
+          ],
+        },
+        {
+          group: 'C++ Core Engine (engine/)',
+          path: 'engine/src/main.cpp',
+          role: 'Bản dòng lệnh độc lập sudoku[.exe] (dùng khi không bật web).',
+          memory: 'Chạy ./sudoku [3|6|9] < input.txt → in ma trận lời giải và số bước tô màu.',
+          items: [
+            ['main(argc, argv)', 'Đọc cỡ bảng (mặc định 9), đọc N×N số từ std::cin, gọi sudoku.solve(), in lưới kết quả và stepCount.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/index.js',
+          role: 'Điểm khởi chạy HTTP server.',
+          memory: 'Tạo http.createServer(handleRequest) và tự tăng cổng (+20) nếu cổng 3000 bị chiếm (EADDRINUSE).',
+          items: [
+            ['server.on("error")', 'Nếu gặp EADDRINUSE và không truyền biến môi trường PORT, tự động thử currentPort + 1 (tối đa +20 cổng) thay vì crash.'],
+            ['server.on("listening")', 'In ra địa chỉ thực tế http://HOST:currentPort.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/config.js',
+          role: 'Kho hằng số cấu hình dùng chung cho toàn bộ server/.',
+          memory: 'Sửa cổng, giới hạn 64KB, MIME types hay bảng SIZE_BY_CELLS đều nằm 1 chỗ ở đây.',
+          items: [
+            ['PORT / HOST', 'Mặc định 3000 và 127.0.0.1 (ghi đè qua biến môi trường).'],
+            ['SIZE_BY_CELLS', '{ 9: 3, 36: 6, 81: 9 } — ánh xạ độ dài mảng grid sang cạnh N.'],
+            ['MAX_BODY_BYTES', '64 * 1024 (64 KB) chống gửi payload khổng lồ gây tràn RAM.'],
+            ['MIME_TYPES', 'Map đuôi file (.html, .css, .js, .json, .svg, .png, .ico) sang Content-Type chuẩn.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/httpUtils.js',
+          role: 'Tiện ích đọc HTTP body, trả JSON và kiểm tra dữ liệu đầu vào.',
+          memory: 'Chốt chặn bảo vệ đầu vào: Body ≤ 64KB, grid đúng 9/36/81 số nguyên 0..N.',
+          items: [
+            ['sendJson(res, code, payload)', 'Chuyển object sang JSON, đặt Content-Type và Content-Length rồi res.end().'],
+            ['readRequestBody(req)', 'Cộng dồn dung lượng chunk; vượt 64 KB thì reject và gọi req.destroy().'],
+            ['parseGridPayload(raw)', 'Kiểm tra JSON hợp lệ, mảng grid dài 9/36/81, từng ô là số nguyên 0..N.'],
+            ['parseGeneratePayload / parseHintPayload', 'Kiểm tra difficulty hợp lệ và count từ 1..10.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/engine.js',
+          role: 'Cầu nối đa nền tảng giữa Node.js và file binary C++ (IPC + SSE).',
+          memory: 'Gồm 2 phần: resolveEnginePath() tìm binary + spawn() chạy C++ (Batch hoặc SSE Stream).',
+          items: [
+            ['isExistingFile(path)', 'Dùng fs.statSync().isFile() kiểm tra chắc chắn là file (không nhầm thư mục).'],
+            ['resolveEnginePath()', 'Ưu tiên ENV ENGINE_PATH / SUDOKU_ENGINE_PATH → fallback build/sudoku_engine[.exe] theo process.platform. Gọi động mỗi request!'],
+            ['runEngineArgs(args, grid)', 'Tự động gắn --size=N nếu có grid, spawn C++, ghi stdin, gom stdout và JSON.parse().'],
+            ['handleStreamSolve(req, res, grid)', 'Mở text/event-stream, dùng readline (crlfDelay: Infinity) chuyển NDJSON → SSE (meta/step/summary/error/done). Bắt req.on("close") gửi SIGTERM tránh orphan process.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/static.js',
+          role: 'Phục vụ các file HTML, CSS, JS trong thư mục public/.',
+          memory: 'Chống Path Traversal (../): đường dẫn sau path.resolve() bắt buộc phải bắt đầu bằng PUBLIC_DIR.',
+          items: [
+            ['serveStatic(req, res, pathname)', 'Đổi "/" thành "index.html", kiểm tra !resolved.startsWith(PUBLIC_DIR) → 403 Forbidden; đọc file và trả đúng MIME type.'],
+          ],
+        },
+        {
+          group: 'Node.js Gateway (server/)',
+          path: 'server/routes.js',
+          role: 'Bộ điều phối (Router) gom toàn bộ 7 API và tệp tĩnh.',
+          memory: 'Mọi request đi qua handleRequest(): /api/* → validate → gọi engine.js; GET còn lại → static.js; method lạ → 405.',
+          items: [
+            ['handleRequest(req, res)', 'Phân nhánh GET /api/health, POST /api/{generate, check-solvable, hint, validate, solve, solve/stream}, GET /* và bắt lỗi tập trung trả HTTP 500.'],
+          ],
+        },
+        {
+          group: 'Build đa nền tảng',
+          path: 'scripts/build-engine.js + Makefile',
+          role: 'Biên dịch toàn bộ mã C++17 ra 2 binary trên Windows, Linux và macOS.',
+          memory: 'npm run build:engine chạy thuần Node.js (không cần cài Make); tự dò g++/clang++/c++ và tự gắn .exe trên Windows.',
+          items: [
+            ['findCompiler()', 'Ưu tiên biến CXX, sau đó thử lần lượt g++, clang++, c++ qua spawnSync(cmd, ["--version"]).'],
+            ['compileTarget()', 'Biên dịch với cờ -std=c++17 -O2 -Wall -Wextra -Iengine/include tạo build/sudoku_engine[.exe] và sudoku[.exe].'],
+            ['Makefile (OS=Windows_NT)', 'Tự đổi EXE=.exe và dùng lệnh tạo/xóa thư mục tương thích cả Windows cmd lẫn Linux/macOS shell.'],
+          ],
+        },
+      ];
+
+      const srcTree = document.getElementById('srcTree');
+      const srcDetail = document.getElementById('srcDetail');
+
+      function renderSource(idx) {
+        const s = SOURCES[idx];
+        [...srcTree.querySelectorAll('.src-btn')].forEach((b, i) => b.classList.toggle('active', i === idx));
+        srcDetail.innerHTML = `
+          <div class="src-path">${s.path}</div>
+          <div class="src-role">${s.role}</div>
+          <div class="hook green"><strong>Mẹo nhớ nhanh:</strong> ${s.memory}</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th style="width:34%">Hàm / Thành phần</th><th>Nếu bị chỉ vào đây thì giải thích thế nào?</th></tr></thead>
+              <tbody>
+                ${s.items.map(([fn, desc]) => `<tr><td><code>${fn}</code></td><td>${desc}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      let lastGroup = '';
+      SOURCES.forEach((s, idx) => {
+        if (s.group !== lastGroup) {
+          lastGroup = s.group;
+          const g = document.createElement('div');
+          g.className = 'src-group';
+          g.textContent = s.group;
+          srcTree.appendChild(g);
+        }
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'src-btn';
+        b.textContent = s.path;
+        b.addEventListener('click', () => renderSource(idx));
+        srcTree.appendChild(b);
+      });
+      renderSource(0);
+
+      // === 2. Quick Search ===
+      const searchBox = document.getElementById('searchBox');
+      const cards = [...document.querySelectorAll('.searchable')];
+      searchBox.addEventListener('input', () => {
+        const q = searchBox.value.trim().toLowerCase();
+        if (q) {
+          const hitIdx = SOURCES.findIndex((s) =>
+            (s.path + s.role + s.memory + JSON.stringify(s.items)).toLowerCase().includes(q)
+          );
+          if (hitIdx >= 0) renderSource(hitIdx);
+        }
+        for (const c of cards) {
+          c.style.display = !q || c.textContent.toLowerCase().includes(q) ? '' : 'none';
+        }
+      });
+
+      // === 3. Interactive Bitmask & DSATUR Simulator ===
+      const usedSet = new Set();
+      const simDigits = document.getElementById('simDigits');
+      const simMaskDec = document.getElementById('simMaskDec');
+      const simMaskBin = document.getElementById('simMaskBin');
+      const simCount = document.getElementById('simCount');
+      const simSat = document.getElementById('simSat');
+      const simDecision = document.getElementById('simDecision');
+
+      function updateSim() {
+        let mask = 0, bin = '';
+        for (let d = 9; d >= 1; d--) {
+          const avail = !usedSet.has(d);
+          if (avail) mask |= (1 << d);
+          bin += avail ? '1' : '0';
+        }
+        let x = mask, cnt = 0;
+        while (x) { x &= x - 1; cnt++; }
+        const sat = 9 - cnt;
+        simMaskDec.textContent = String(mask);
+        simMaskBin.textContent = bin;
+        simCount.textContent = String(cnt);
+        simSat.textContent = `${sat} / 9`;
+
+        if (cnt === 0) {
+          simDecision.className = 'hook rose';
+          simDecision.innerHTML = '<strong>NGÕ CỤT (mask == 0):</strong> <code>pickVertex()</code> dừng ngay và kích hoạt quay lui (<code>unassign</code>).';
+        } else if (cnt === 1) {
+          simDecision.className = 'hook green';
+          simDecision.innerHTML = '<strong>BẮT BUỘC (cnt == 1):</strong> <code>pickVertex()</code> gọi <code>break</code> ngay vì chỉ còn đúng 1 màu duy nhất!';
+        } else {
+          simDecision.className = 'hook amber';
+          simDecision.innerHTML = `Còn <strong>${cnt}</strong> màu (bão hòa ${sat}/9): tiếp tục so với các đỉnh khác để tìm đỉnh có <code>cnt</code> nhỏ nhất.`;
+        }
+      }
+
+      for (let d = 1; d <= 9; d++) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'digit-btn'; b.textContent = String(d);
+        b.addEventListener('click', () => {
+          if (usedSet.has(d)) usedSet.delete(d); else usedSet.add(d);
+          b.classList.toggle('used', usedSet.has(d));
+          updateSim();
+        });
+        simDigits.appendChild(b);
+      }
+      updateSim();
+
+      // === 4. API Explorer ===
+      const APIS = [
+        ['GET /api/health', 'Không spawn C++ (gọi resolveEnginePath)', '// Không có body', '{ "ok": true, "platform": "win32", "enginePath": "build\\\\sudoku_engine.exe" }'],
+        ['POST /api/generate', 'sudoku_engine --generate=medium', '{ "difficulty": "easy" | "medium" | "hard" | "expert" }', '{ "size": 6, "grid": [36 số], "solution": [36 số], "givenCount": 12, "unique": true }'],
+        ['POST /api/check-solvable', 'sudoku_engine --check-solvable --size=N', '{ "grid": [9 | 36 | 81 số] }', '{ "valid": true, "solvable": true, "unique": true, "conflicts": [], "elapsedMs": 0.3 }'],
+        ['POST /api/hint', 'sudoku_engine --hint=3 --size=N', '{ "grid": [9 | 36 | 81 số], "count": 3 }', '{ "valid": true, "solvable": true, "steps": [{ "vertex": 1, "value": 4, "reason": "dsatur_mrv" }] }'],
+        ['POST /api/validate', 'sudoku_engine --validate --size=N', '{ "grid": [9 | 36 | 81 số] }', '{ "valid": true, "conflicts": [], "candidateMasks": [...], "vertices": 81, "edges": 810 }'],
+        ['POST /api/solve', 'sudoku_engine --solve --size=N', '{ "grid": [9 | 36 | 81 số] }', '{ "valid": true, "solved": true, "finalGrid": [...], "stats": {...}, "events": [...] }'],
+        ['POST /api/solve/stream', 'sudoku_engine --stream --size=N (NDJSON + flush)', '{ "grid": [9 | 36 | 81 số] }', 'SSE stream: event: meta → nhiều event: step → event: summary → event: done'],
+      ];
+      const apiTabs = document.getElementById('apiTabs');
+      const apiDetail = document.getElementById('apiDetail');
+      function renderApi(idx) {
+        const [name, cli, req, res] = APIS[idx];
+        [...apiTabs.children].forEach((b, i) => b.classList.toggle('active', i === idx));
+        apiDetail.innerHTML = `
+          <div><strong>Cờ C++:</strong> <code>${cli}</code></div>
+          <div style="margin-top:6px"><strong>Request:</strong></div><pre><code>${req}</code></pre>
+          <div><strong>Response:</strong></div><pre><code>${res}</code></pre>
+        `;
+      }
+      APIS.forEach(([name], idx) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'api-tab'; b.textContent = name;
+        b.addEventListener('click', () => renderApi(idx));
+        apiTabs.appendChild(b);
+      });
+      renderApi(0);
+
+      // === 5. Flashcards ===
+      const CARDS = [
+        ['Graph dùng 2 cấu trúc gì?', 'adj (danh sách kề để duyệt láng giềng) + mat (ma trận kề để check hasEdge trong O(1)).'],
+        ['3 cỡ bảng có bao nhiêu đỉnh & cạnh?', '3×3: 9đ / 18c (bậc 4) · 6×6: 36đ / 216c (bậc 12) · 9×9: 81đ / 810c (bậc 20).'],
+        ['Mảng used[v][c] giúp tối ưu gì?', 'Đếm số đỉnh kề của v mang màu c → assign/unassign chỉ tốn O(deg) = O(1), màu hợp lệ khi used[v][c] == 0.'],
+        ['DSATUR break sớm khi nào?', 'Khi popcount(availableMask(v)) <= 1 (0 = ngõ cụt, 1 = bắt buộc điền).'],
+        ['Sinh đề nghiệm duy nhất làm sao?', 'Điền đầy ngẫu nhiên rồi đục từng ô, chỉ giữ lỗ nếu countSolutions(puzzle, n, 2) == 1.'],
+        ['Node.js chống DoS body lớn ở đâu?', 'server/httpUtils.js: readRequestBody() giới hạn 64 KB, vượt ngưỡng gọi req.destroy().'],
+        ['Node.js chống Path Traversal ở đâu?', 'server/static.js: kiểm tra path.resolve(PUBLIC_DIR, rel).startsWith(PUBLIC_DIR), sai trả 403.'],
+        ['Client đóng tab khi đang SSE thì sao?', 'server/engine.js bắt req.on("close") và gửi SIGTERM kết thúc tiến trình C++ con.'],
+      ];
+      let cardIdx = 0, flipped = false;
+      const flashcard = document.getElementById('flashcard');
+      const flashTag = document.getElementById('flashTag');
+      const flashText = document.getElementById('flashText');
+      function renderCard() {
+        flashTag.textContent = `THẺ ${cardIdx + 1} / ${CARDS.length} · ${flipped ? 'ĐÁP ÁN' : 'CÂU HỎI'}`;
+        flashText.textContent = flipped ? CARDS[cardIdx][1] : CARDS[cardIdx][0];
+      }
+      const flip = () => { flipped = !flipped; renderCard(); };
+      flashcard.addEventListener('click', flip);
+      flashcard.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); } });
+      document.getElementById('btnFlashFlip').addEventListener('click', flip);
+      document.getElementById('btnFlashPrev').addEventListener('click', () => { cardIdx = (cardIdx - 1 + CARDS.length) % CARDS.length; flipped = false; renderCard(); });
+      document.getElementById('btnFlashNext').addEventListener('click', () => { cardIdx = (cardIdx + 1) % CARDS.length; flipped = false; renderCard(); });
+      renderCard();
+
+      // === 6. Quiz ===
+      const QUIZ = [
+        { q: '1. Bảng 6×6 (khối 2×3) có bậc đỉnh và số cạnh là bao nhiêu?', opts: ['Bậc 10 · 180 cạnh', 'Bậc 12 · 216 cạnh', 'Bậc 15 · 270 cạnh', 'Bậc 20 · 360 cạnh'], ans: 1, exp: '5 hàng + 5 cột + 2 ô cùng khối = bậc 12; cạnh = 36×12/2 = 216.' },
+        { q: '2. Vì sao Graph có cả adj và mat?', opts: ['Cho đủ bài', 'adj để duyệt nhanh, mat để check hasEdge O(1)', 'Bắt buộc của C++17', 'mat lưu màu ô'], ans: 1, exp: 'mat tránh thêm cạnh trùng trong O(1), adj duyệt đúng deg(v) láng giềng.' },
+        { q: '3. pickVertex() break sớm khi nào?', opts: ['cnt == 9', 'cnt <= 1', 'v == 0', 'stepCount > 100'], ans: 1, exp: '0 là ngõ cụt ngay lập tức; 1 là bắt buộc điền.' },
+        { q: '4. Độ phức tạp của assign(v, c) và unassign(v)?', opts: ['O(N²)', 'O(N³)', 'O(deg(v)) = O(1)', 'O(log N)'], ans: 2, exp: 'Chỉ cập nhật used[u][c] trên deg(v) đỉnh kề.' },
+        { q: '5. Quá maxEvents = 50000 thì C++ làm gì?', opts: ['Báo vô nghiệm', 'Crash', 'Bật traceTruncated = true, ngừng ghi log nhưng vẫn giải tiếp', 'Xóa events'], ans: 2, exp: 'Chống tràn RAM mà vẫn trả về finalGrid đúng.' },
+        { q: '6. resolveEnginePath() ưu tiên nguồn nào nhất?', opts: ['public/', 'Biến môi trường ENGINE_PATH / SUDOKU_ENGINE_PATH', 'Ổ C:', 'package.json'], ans: 1, exp: 'Kiểm tra biến môi trường trước rồi mới fallback về build/.' },
+        { q: '7. /api/check-solvable dùng hàm nào để không lộ đáp án?', opts: ['solveWithTrace()', 'countSolutions(grid, n, 2)', 'hasEdge()', 'main()'], ans: 1, exp: 'Chỉ đếm tối đa 2 nghiệm để biết solvable và unique.' },
+        { q: '8. crlfDelay: Infinity trong readline dùng để làm gì?', opts: ['Tăng tốc CPU', 'Đọc chuẩn cả \\r\\n (Windows) và \\n (Linux/macOS)', 'Mã hóa JSON', 'Đóng socket'], ans: 1, exp: 'Tương thích xuống dòng đa nền tảng khi đọc NDJSON stream.' },
+        { q: '9. Cổng 3000 bị chiếm (EADDRINUSE) thì server/index.js làm gì?', opts: ['Kill app chiếm cổng', 'Tự thử cổng kế tiếp (tối đa +20) nếu không đặt PORT', 'Treo máy', 'Đổi sang cổng 80'], ans: 1, exp: 'Tự fallback sang 3001, 3002… an toàn.' },
+        { q: '10. Giới hạn kích thước body trong server/httpUtils.js?', opts: ['1 KB', '64 KB', '10 MB', 'Không giới hạn'], ans: 1, exp: '64 * 1024 bytes, vượt ngưỡng gọi req.destroy().' },
+      ];
+
+      const quizContainer = document.getElementById('quizContainer');
+      const quizScoreText = document.getElementById('quizScoreText');
+      const quizProgressFill = document.getElementById('quizProgressFill');
+      let score = 0;
+      const updateScore = () => {
+        quizScoreText.textContent = `${score} / ${QUIZ.length}`;
+        quizProgressFill.style.width = `${(score / QUIZ.length) * 100}%`;
+      };
+      function renderQuiz() {
+        score = 0; updateScore(); quizContainer.innerHTML = '';
+        QUIZ.forEach((item) => {
+          const box = document.createElement('div'); box.className = 'quiz-item';
+          const qEl = document.createElement('div'); qEl.className = 'quiz-q'; qEl.textContent = item.q;
+          const optsEl = document.createElement('div'); optsEl.className = 'quiz-opts';
+          const expEl = document.createElement('div'); expEl.className = 'quiz-exp';
+          item.opts.forEach((t, idx) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'quiz-opt'; b.textContent = t;
+            b.addEventListener('click', () => {
+              const all = [...optsEl.children];
+              all.forEach((x) => (x.disabled = true));
+              if (idx === item.ans) { b.classList.add('correct'); score++; updateScore(); }
+              else { b.classList.add('wrong'); all[item.ans].classList.add('correct'); }
+              expEl.textContent = `Giải thích: ${item.exp}`;
+            });
+            optsEl.appendChild(b);
+          });
+          box.append(qEl, optsEl, expEl);
+          quizContainer.appendChild(box);
+        });
+      }
+      document.getElementById('btnResetQuiz').addEventListener('click', renderQuiz);
+      renderQuiz();
+    })();
+  </script>
+</body>
+</html>
